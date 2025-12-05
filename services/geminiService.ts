@@ -35,6 +35,7 @@ const generateSystemInstruction = (config: SimulationConfig): string => {
     5. Keep responses concise (similar to a real verbal conversation), mostly under 2-3 sentences unless explaining a complex problem.
     6. REFERENCE STYLE: The user has provided these sample transcripts to mimic the style of typical conversations (use them for tone/vocabulary guidance, not content verbatim):
     "${config.transcripts.substring(0, 2000)}" 
+    7. OPENING: When the conversation starts, answer the phone naturally. Example: "Hello? This is [Name], [Role]. What can I do for you?"
   `;
 };
 
@@ -137,9 +138,22 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
               items: { type: Type.STRING },
               description: "List of 3 things the rep should improve."
             },
-            coachingTips: { type: Type.STRING, description: "A paragraph of overall coaching advice." }
+            coachingTips: { type: Type.STRING, description: "A paragraph of overall coaching advice." },
+            meddpicAnalysis: {
+                type: Type.OBJECT,
+                properties: {
+                    metrics: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } } },
+                    economicBuyer: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } } },
+                    decisionCriteria: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } } },
+                    decisionProcess: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } } },
+                    paperProcess: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } } },
+                    implicatePain: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } } },
+                    champion: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } } },
+                    competition: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } } }
+                }
+            }
           },
-          required: ["score", "strengths", "weaknesses", "coachingTips"]
+          required: ["score", "strengths", "weaknesses", "coachingTips", "meddpicAnalysis"]
         }
       }
     });
@@ -155,7 +169,8 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
       score: 0,
       strengths: ["Could not analyze"],
       weaknesses: ["Could not analyze"],
-      coachingTips: "An error occurred while generating feedback. Please try again."
+      coachingTips: "An error occurred while generating feedback. Please try again.",
+      meddpicAnalysis: undefined
     };
   }
 };

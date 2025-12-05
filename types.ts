@@ -32,9 +32,26 @@ export interface Message {
   timestamp: number;
 }
 
+export interface MEDDPICStatus {
+  status: string;
+  comment: string;
+}
+
+export interface MEDDPICAnalysis {
+  metrics: MEDDPICStatus;
+  economicBuyer: MEDDPICStatus;
+  decisionCriteria: MEDDPICStatus;
+  decisionProcess: MEDDPICStatus;
+  paperProcess: MEDDPICStatus;
+  implicatePain: MEDDPICStatus;
+  champion: MEDDPICStatus;
+  competition: MEDDPICStatus;
+}
+
 export interface FeedbackResult {
   score: number;
   strengths: string[];
   weaknesses: string[];
   coachingTips: string;
+  meddpicAnalysis?: MEDDPICAnalysis;
 }

@@ -52,7 +52,7 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart
         {/* Header Card */}
         <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100 flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Performance Review</h1>
+            <h1 className="text-3xl font-bold text-gray-900">Feedback</h1>
             <p className="text-gray-500 mt-1">Session with {config.icp.role} at {config.icp.companyType}</p>
           </div>
           <div className="flex flex-col items-center">
@@ -65,6 +65,44 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart
              <div className="text-sm font-medium text-gray-400 uppercase tracking-wide mt-1">Score</div>
           </div>
         </div>
+
+        {/* MEDDPIC Scorecard */}
+        {feedback.meddpicAnalysis && (
+          <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200">
+             <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                MEDDPIC Qualification Scorecard
+             </h3>
+             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                 {Object.entries(feedback.meddpicAnalysis).map(([key, value]) => {
+                     const statusColor = 
+                        value.status.toLowerCase().includes('high') ? 'bg-green-100 text-green-800 border-green-200' :
+                        value.status.toLowerCase().includes('medium') ? 'bg-yellow-100 text-yellow-800 border-yellow-200' :
+                        'bg-red-100 text-red-800 border-red-200';
+                     
+                     // Format key (e.g., economicBuyer -> Economic Buyer)
+                     const label = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+                     const letter = label.charAt(0); // M, E, D, etc.
+
+                     return (
+                         <div key={key} className="flex gap-3 p-3 border border-gray-100 rounded-lg">
+                             <div className={`w-10 h-10 flex items-center justify-center rounded-lg font-bold text-xl shrink-0 ${statusColor}`}>
+                                 {letter}
+                             </div>
+                             <div>
+                                 <div className="flex items-center gap-2 mb-1">
+                                     <span className="font-semibold text-gray-900">{label}</span>
+                                     <span className={`text-xs px-2 py-0.5 rounded-full border ${statusColor}`}>
+                                         {value.status}
+                                     </span>
+                                 </div>
+                                 <p className="text-sm text-gray-600 leading-tight">{value.comment}</p>
+                             </div>
+                         </div>
+                     );
+                 })}
+             </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {/* Strengths */}

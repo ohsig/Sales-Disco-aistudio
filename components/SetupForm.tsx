@@ -14,6 +14,29 @@ interface SavedProfile {
 
 const STORAGE_KEY = 'IMMUTA_DISCOLAB_PROFILES';
 
+const PRESET_ICPS = [
+    {
+        name: "Director of Analytics - F500 Pharma",
+        config: {
+            role: "Director of Analytics & Business Intelligence",
+            companyType: "Fortune 500 Pharmaceutical Company",
+            industry: "Pharma / Life Sciences",
+            painPoints: "Facing a 'combinatorial explosion' of 350+ AD groups across Snowflake and Databricks. Access provisioning takes 2-3 weeks, blocking clinical trials. Manual processes create HIPAA/FDA compliance risks. Struggling with audit documentation for hundreds of groups. IT/Security spends 40+ hours/week managing requests.",
+            tone: "Visceral frustration with 'group sprawl'. Professional, compliance-focused, and technically savvy about their data stack (Snowflake/Databricks). Skeptical of 'build vs buy'. Uses terms like PHI, clinical trials, and therapeutic areas."
+        }
+    },
+    {
+        name: "Director of Data Gov - F100 Bank",
+        config: {
+            role: "Director of Data Governance & Analytics",
+            companyType: "Fortune 100 Financial Services Bank",
+            industry: "Financial Services / Banking",
+            painPoints: "Managing 480+ Entra ID groups and SailPoint entitlements is unsustainable. Facing critical PCI DSS and OCC audit findings. Provisioning delays of 3-4 weeks. Cannot efficiently demonstrate least-privilege access or track 'who accessed what' for auditors.",
+            tone: "Risk-averse, data-driven, and deliberate. Focused on ROI, audit readiness, and minimizing operational overhead. Professional and formal. Concerns about SailPoint integration complexity."
+        }
+    }
+];
+
 const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation }) => {
   const [config, setConfig] = useState<SimulationConfig>(initialConfig);
   const [activeTab, setActiveTab] = useState<'icp' | 'product' | 'context'>('icp');
@@ -73,6 +96,15 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
        // Reset to first tab to show loaded data starts there
        setActiveTab('icp');
     }
+  };
+
+  const handlePresetLoad = (index: number) => {
+      if (index >= 0 && index < PRESET_ICPS.length) {
+          setConfig(prev => ({
+              ...prev,
+              icp: { ...prev.icp, ...PRESET_ICPS[index].config }
+          }));
+      }
   };
 
   const handleICPChange = (field: keyof typeof config.icp, value: string) => {
@@ -155,7 +187,7 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
       {/* Profiles Toolbar */}
       <div className="flex flex-col sm:flex-row justify-between items-center bg-gray-50 p-4 rounded-lg border border-gray-200 mb-6 gap-3">
         <div className="flex items-center gap-2 w-full sm:w-auto">
-            <label className="text-sm font-medium text-gray-700 whitespace-nowrap">Load Profile:</label>
+            <label className="text-sm font-medium text-gray-700 whitespace-nowrap">Load Saved Config:</label>
             <div className="relative flex-1 sm:flex-none">
                 <select 
                     className="w-full sm:w-64 bg-blue-50 border border-gray-300 text-gray-900 text-sm rounded-md focus:ring-indigo-500 focus:border-indigo-500 p-2"
@@ -240,6 +272,27 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
       <div className="min-h-[400px]">
         {activeTab === 'icp' && (
           <div className="space-y-4 animate-fadeIn">
+            
+            {/* Template Loader */}
+            <div className="bg-indigo-50/50 p-4 rounded-lg border border-indigo-100 mb-6">
+                <div className="flex items-center gap-3">
+                    <label className="text-sm font-medium text-indigo-900 whitespace-nowrap">Load Template Profile:</label>
+                    <select 
+                        className="flex-1 border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500 bg-blue-50 text-gray-900 p-2 text-sm"
+                        onChange={(e) => handlePresetLoad(Number(e.target.value))}
+                        value=""
+                    >
+                        <option value="" disabled>Select a robust ICP template...</option>
+                        {PRESET_ICPS.map((preset, index) => (
+                            <option key={index} value={index}>{preset.name}</option>
+                        ))}
+                    </select>
+                </div>
+                <p className="text-xs text-indigo-500 mt-2 ml-1">
+                    Templates include detailed pain points, technical context, and personality traits for realistic simulations.
+                </p>
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Role / Job Title</label>
@@ -276,7 +329,7 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
               <label className="block text-sm font-medium text-gray-700 mb-1">Pain Points</label>
               <textarea
                 className={inputClass}
-                rows={3}
+                rows={4}
                 value={config.icp.painPoints}
                 onChange={(e) => handleICPChange('painPoints', e.target.value)}
                 placeholder="What keeps them up at night?"

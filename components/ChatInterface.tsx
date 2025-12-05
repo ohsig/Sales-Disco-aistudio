@@ -49,7 +49,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
         
         setIsLoading(true);
         try {
-            const initialPrompt = "Start the conversation by answering the phone or greeting me as if I just walked into your office (depending on context). Keep it short.";
+            const initialPrompt = "Start the conversation by answering the phone. You are busy but professional. State your name and title, then ask what the caller needs. Example: 'Hello? This is [Name], [Title]. What can I do for you?'";
             const response = await sendMessageToAgent(session, initialPrompt);
             
             const initialMsg: Message = {
