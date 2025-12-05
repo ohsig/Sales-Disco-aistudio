@@ -8,6 +8,8 @@ interface ChatInterfaceProps {
   onEndSession: (messages: Message[]) => void;
 }
 
+type VoiceStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
+
 const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
@@ -18,9 +20,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
   
   // Voice Chat State
   const [isVoiceMode, setIsVoiceMode] = useState(false);
-  const [isVoiceConnected, setIsVoiceConnected] = useState(false);
-  const [isMicActive, setIsMicActive] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>('disconnected');
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  
+  // Granular Activity State
+  const [isUserSpeaking, setIsUserSpeaking] = useState(false);
+  const [isAgentSpeaking, setIsAgentSpeaking] = useState(false);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -82,8 +87,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
 
   const startVoiceSession = async () => {
     setIsVoiceMode(true);
-    setIsVoiceConnected(false);
+    setVoiceStatus('connecting');
     setConnectionError(null);
+    setIsUserSpeaking(false);
+    setIsAgentSpeaking(false);
     
     try {
         // Setup Audio Contexts
@@ -101,7 +108,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
 
         // Connection Timeout Safety
         const connectionTimeout = setTimeout(() => {
-            if (!isVoiceConnected && isVoiceMode) {
+            if (voiceStatus === 'connecting') {
                 setConnectionError("Connection timed out. Checking network...");
                 disconnectVoice();
             }
@@ -113,8 +120,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
             onopen: async () => {
                 clearTimeout(connectionTimeout);
                 console.log("Voice Session Opened");
-                setIsVoiceConnected(true);
-                setIsMicActive(true);
+                setVoiceStatus('connected');
                 
                 // Setup Microphone Stream
                 try {
@@ -126,6 +132,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                         if (!sessionPromiseRef.current) return;
                         
                         const inputData = e.inputBuffer.getChannelData(0);
+                        
+                        // Simple RMS calculation for UI visualization
+                        let sum = 0;
+                        for(let i = 0; i < inputData.length; i++) {
+                            sum += inputData[i] * inputData[i];
+                        }
+                        const rms = Math.sqrt(sum / inputData.length);
+                        // Debounce/Threshold logic could be added here, but direct setting is fine for this UI
+                        setIsUserSpeaking(rms > 0.02); 
+
                         const pcmBlob = createBlob(inputData);
                         sessionPromiseRef.current.then((session) => {
                             if (session) session.sendRealtimeInput({ media: pcmBlob });
@@ -137,7 +153,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                 } catch (e) {
                     console.error("Microphone access denied", e);
                     setConnectionError("Microphone access denied.");
-                    setIsMicActive(false);
+                    setVoiceStatus('error');
                 }
             },
             onmessage: async (msg: LiveServerMessage) => {
@@ -156,11 +172,19 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                     const source = outputCtx.createBufferSource();
                     source.buffer = audioBuffer;
                     source.connect(outputCtx.destination);
+                    
+                    source.onended = () => {
+                        sourcesRef.current.delete(source);
+                        if (sourcesRef.current.size === 0) {
+                            setIsAgentSpeaking(false);
+                        }
+                    };
+
                     source.start(nextStartTimeRef.current);
+                    setIsAgentSpeaking(true);
                     nextStartTimeRef.current += audioBuffer.duration;
                     
                     sourcesRef.current.add(source);
-                    source.onended = () => sourcesRef.current.delete(source);
                 }
 
                 // Handle Transcriptions
@@ -183,17 +207,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                 if (msg.serverContent?.interrupted) {
                     sourcesRef.current.forEach(source => source.stop());
                     sourcesRef.current.clear();
+                    setIsAgentSpeaking(false);
                     nextStartTimeRef.current = 0;
                 }
             },
             onclose: (e) => {
                 console.log("Voice Session Closed", e);
-                setIsVoiceConnected(false);
+                setVoiceStatus('disconnected');
             },
             onerror: (err) => {
                 console.error("Voice Session Error", err);
                 setConnectionError(`Connection failed: ${JSON.stringify(err)}`);
-                setIsVoiceConnected(false);
+                setVoiceStatus('error');
             }
         });
     } catch (err) {
@@ -246,8 +271,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
       }
       
       setIsVoiceMode(false);
-      setIsVoiceConnected(false);
-      setIsMicActive(false);
+      setVoiceStatus('disconnected');
+      setIsUserSpeaking(false);
+      setIsAgentSpeaking(false);
       
       // Commit any remaining text
       commitTranscripts();
@@ -294,15 +320,55 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
     <div className="flex flex-col h-full bg-gray-50">
       {/* Header */}
       <div className="bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center shadow-sm z-10">
-        <div>
+        <div className="flex flex-col">
           <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full ${isVoiceConnected ? 'bg-red-500 animate-pulse' : 'bg-green-500'}`}></span>
-            {isVoiceMode ? 'Voice Call' : 'Live Chat'} with {config.icp.role}
+            Roleplay with {config.icp.role}
           </h2>
           <p className="text-xs text-gray-500">{config.icp.companyType} • {config.icp.industry}</p>
         </div>
         
-        <div className="flex gap-3">
+        <div className="flex items-center gap-4">
+            {/* Detailed Voice Status Indicator */}
+            {isVoiceMode && (
+                <div className={`flex items-center gap-3 px-3 py-1.5 rounded-full border border-gray-200 shadow-sm transition-colors ${
+                    voiceStatus === 'connected' ? 'bg-gray-50' : 
+                    voiceStatus === 'connecting' ? 'bg-yellow-50' : 'bg-red-50'
+                }`}>
+                    {/* Connection Status Dot */}
+                    <div className={`w-2.5 h-2.5 rounded-full transition-colors ${
+                        voiceStatus === 'connected' ? 'bg-green-500' :
+                        voiceStatus === 'connecting' ? 'bg-yellow-500 animate-pulse' :
+                        'bg-red-500'
+                    }`}></div>
+
+                    {/* Microphone Status */}
+                    <div className={`flex items-center gap-1 transition-colors ${isUserSpeaking ? 'text-green-600 font-bold' : 'text-gray-400'}`}>
+                        <svg className={`w-4 h-4 ${isUserSpeaking ? 'animate-pulse' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                        </svg>
+                    </div>
+
+                    {/* Divider */}
+                    <div className="h-4 w-px bg-gray-300"></div>
+
+                    {/* Speaker Status */}
+                    <div className={`flex items-center gap-1 transition-colors ${isAgentSpeaking ? 'text-blue-600 font-bold' : 'text-gray-400'}`}>
+                        <svg className={`w-4 h-4 ${isAgentSpeaking ? 'animate-bounce' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                        </svg>
+                    </div>
+
+                    {/* Text Label */}
+                    <span className="text-xs font-medium text-gray-600 min-w-[100px] text-right">
+                        {voiceStatus === 'connecting' ? 'Connecting...' :
+                         voiceStatus === 'error' ? 'Error' :
+                         isUserSpeaking ? 'Listening...' :
+                         isAgentSpeaking ? 'Agent Speaking' :
+                         'Voice Active'}
+                    </span>
+                </div>
+            )}
+
             {!isVoiceMode ? (
                 <button
                     onClick={startVoiceSession}
@@ -384,11 +450,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
         {isVoiceMode ? (
             <div className="h-20 flex flex-col items-center justify-center gap-2 animate-fadeIn">
                 <div className="flex items-center gap-4">
-                    <div className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 ${isMicActive ? 'bg-red-500 shadow-lg scale-110' : 'bg-gray-300'}`}>
+                    <div className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 ${isUserSpeaking ? 'bg-green-500 shadow-lg scale-110' : voiceStatus === 'connected' ? 'bg-red-500' : 'bg-gray-300'}`}>
                         <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
                     </div>
                     <div className="text-gray-500 font-medium">
-                        {isVoiceConnected ? "Listening... Speak naturally." : connectionError ? <span className="text-red-500">{connectionError}</span> : "Connecting to voice..."}
+                        {voiceStatus === 'connecting' ? 'Establishing secure line...' : 
+                         voiceStatus === 'error' ? <span className="text-red-500">{connectionError || 'Connection Error'}</span> :
+                         isUserSpeaking ? "Listening..." : "Microphone Active"}
                     </div>
                 </div>
                 {connectionError && (

@@ -6,6 +6,14 @@ interface SetupFormProps {
   onStartSimulation: (config: SimulationConfig) => void;
 }
 
+interface SavedProfile {
+  name: string;
+  date: string;
+  config: SimulationConfig;
+}
+
+const STORAGE_KEY = 'IMMUTA_DISCOLAB_PROFILES';
+
 const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation }) => {
   const [config, setConfig] = useState<SimulationConfig>(initialConfig);
   const [activeTab, setActiveTab] = useState<'icp' | 'product' | 'context'>('icp');
@@ -15,6 +23,57 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
   const [micVolume, setMicVolume] = useState(0);
   const audioContextRef = useRef<AudioContext | null>(null);
   const animationFrameRef = useRef<number>(0);
+
+  // Profile Management State
+  const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>([]);
+  const [isSaveMode, setIsSaveMode] = useState(false);
+  const [profileName, setProfileName] = useState('');
+
+  // Load profiles on mount
+  useEffect(() => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      try {
+        setSavedProfiles(JSON.parse(saved));
+      } catch (e) {
+        console.error("Failed to parse saved profiles", e);
+      }
+    }
+  }, []);
+
+  const handleSaveProfile = () => {
+    if (!profileName.trim()) return;
+    const newProfile: SavedProfile = {
+      name: profileName,
+      date: new Date().toLocaleDateString(),
+      config: config
+    };
+    
+    // Check if name exists, if so update it
+    const existingIndex = savedProfiles.findIndex(p => p.name === profileName);
+    let updatedProfiles;
+    
+    if (existingIndex >= 0) {
+        if (!window.confirm(`Profile "${profileName}" already exists. Overwrite?`)) return;
+        updatedProfiles = [...savedProfiles];
+        updatedProfiles[existingIndex] = newProfile;
+    } else {
+        updatedProfiles = [...savedProfiles, newProfile];
+    }
+
+    setSavedProfiles(updatedProfiles);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedProfiles));
+    setProfileName('');
+    setIsSaveMode(false);
+  };
+
+  const handleLoadProfile = (index: number) => {
+    if (index >= 0 && index < savedProfiles.length) {
+       setConfig(savedProfiles[index].config);
+       // Reset to first tab to show loaded data starts there
+       setActiveTab('icp');
+    }
+  };
 
   const handleICPChange = (field: keyof typeof config.icp, value: string) => {
     setConfig(prev => ({ ...prev, icp: { ...prev.icp, [field]: value } }));
@@ -88,9 +147,65 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
 
   return (
     <div className="max-w-4xl mx-auto p-6 bg-white rounded-xl shadow-sm border border-gray-100">
-      <div className="mb-8 text-center">
+      <div className="mb-6 text-center">
         <h1 className="text-3xl font-bold text-gray-800 mb-2">Configure Your Roleplay</h1>
         <p className="text-gray-500">Define your prospect and product to start practicing.</p>
+      </div>
+
+      {/* Profiles Toolbar */}
+      <div className="flex flex-col sm:flex-row justify-between items-center bg-gray-50 p-4 rounded-lg border border-gray-200 mb-6 gap-3">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+            <label className="text-sm font-medium text-gray-700 whitespace-nowrap">Load Profile:</label>
+            <div className="relative flex-1 sm:flex-none">
+                <select 
+                    className="w-full sm:w-64 bg-blue-50 border border-gray-300 text-gray-900 text-sm rounded-md focus:ring-indigo-500 focus:border-indigo-500 p-2"
+                    onChange={(e) => handleLoadProfile(Number(e.target.value))}
+                    value=""
+                >
+                    <option value="" disabled>Select a saved profile...</option>
+                    {savedProfiles.map((p, i) => (
+                        <option key={i} value={i}>{p.name} ({p.date})</option>
+                    ))}
+                    {savedProfiles.length === 0 && <option disabled>No saved profiles yet</option>}
+                </select>
+            </div>
+        </div>
+        
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+            {isSaveMode ? (
+                <div className="flex items-center gap-2 animate-fadeIn">
+                    <input 
+                        type="text" 
+                        value={profileName}
+                        onChange={(e) => setProfileName(e.target.value)}
+                        placeholder="Profile Name"
+                        className="text-sm border border-gray-300 rounded-md p-2 w-40 focus:ring-indigo-500 focus:border-indigo-500 bg-blue-50 text-gray-900"
+                        autoFocus
+                    />
+                    <button 
+                        onClick={handleSaveProfile}
+                        disabled={!profileName.trim()}
+                        className="bg-indigo-600 text-white px-3 py-2 rounded-md text-sm hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                    >
+                        Save
+                    </button>
+                    <button 
+                        onClick={() => setIsSaveMode(false)}
+                        className="text-gray-500 hover:text-gray-700 text-sm px-2"
+                    >
+                        Cancel
+                    </button>
+                </div>
+            ) : (
+                <button 
+                    onClick={() => setIsSaveMode(true)}
+                    className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800 text-sm font-medium px-3 py-2 rounded-md hover:bg-indigo-50 transition-colors"
+                >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path></svg>
+                    Save Current Config
+                </button>
+            )}
+        </div>
       </div>
 
       {/* Tabs */}
@@ -256,14 +371,14 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
                     {!isTestingAudio ? (
                          <button 
                             onClick={startAudioTest}
-                            className="text-xs bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-1 rounded"
+                            className="text-xs bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-1 rounded transition-colors"
                          >
                             Test Mic & Speakers
                          </button>
                     ) : (
                         <button 
                             onClick={stopAudioTest}
-                            className="text-xs bg-red-100 hover:bg-red-200 text-red-700 px-3 py-1 rounded"
+                            className="text-xs bg-red-100 hover:bg-red-200 text-red-700 px-3 py-1 rounded transition-colors"
                          >
                             Stop Test
                          </button>

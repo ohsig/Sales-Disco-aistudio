@@ -7,14 +7,14 @@ import { AppMode, SimulationConfig, Message } from './types';
 // Default Demo Data
 const DEFAULT_CONFIG: SimulationConfig = {
   icp: {
-    role: "VP of Engineering",
-    companyType: "Mid-Market Fintech",
-    industry: "Financial Services",
-    painPoints: "Slow release cycles, security compliance issues, developer burnout",
-    tone: "Direct, skeptical of new tools, technically savvy"
+    role: "VP of Data Architecture",
+    companyType: "Fortune 100 Pharma",
+    industry: "Pharma",
+    painPoints: "Data too easily accessible or overprovisioned in some cases and other cases, too strict and slow to get access to valuable, sensitive data.",
+    tone: "Direct, skeptical of new tools, technically savvy, well educated in data governance and security"
   },
   product: {
-    name: "Immuta Provision and Fine-grained access control platform",
+    name: "Immuta Provision and Governance platform",
     description: "Enterprise data security and access control platform for cloud data ecosystems.",
     valueProposition: "Immuta provides enterprise data security and access control that sits as a policy enforcement layer across your data platforms—Snowflake, Databricks, Starburst, and others.",
     gtmMessaging: "We enable the right users to gain access to the right data and once they have access, they only see what they are authorized to see, down to the row, column, or cell level."
@@ -50,10 +50,12 @@ const App: React.FC = () => {
       {/* Navigation Bar */}
       <nav className="bg-white border-b border-gray-200 px-6 py-3 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
-           <div className="w-8 h-8 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-lg flex items-center justify-center text-white font-bold">
-             AI
-           </div>
-           <span className="font-bold text-xl text-gray-800 tracking-tight">SalesSim</span>
+           {/* Immuta Logo */}
+           <svg className="w-8 h-8 rounded-sm" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="100" height="100" fill="black"/>
+              <rect x="38" y="22" width="24" height="56" fill="white"/>
+           </svg>
+           <span className="font-bold text-xl text-gray-800 tracking-tight">Immuta DiscoLab</span>
         </div>
         <div className="text-sm text-gray-500">
            {mode === AppMode.SETUP && 'Setup Phase'}
