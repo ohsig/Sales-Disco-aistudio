@@ -1,3 +1,4 @@
+
 import { GoogleGenAI, Chat, GenerateContentResponse, Type, LiveServerMessage, Modality, Blob } from "@google/genai";
 import { SimulationConfig, Message, FeedbackResult } from "../types";
 
@@ -128,6 +129,7 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
           type: Type.OBJECT,
           properties: {
             score: { type: Type.NUMBER, description: "A score from 0-100 based on effectiveness." },
+            scoreRationale: { type: Type.STRING, description: "A brief, specific explanation (1-2 sentences) of why this score was assigned." },
             strengths: { 
               type: Type.ARRAY, 
               items: { type: Type.STRING },
@@ -153,7 +155,7 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
                 }
             }
           },
-          required: ["score", "strengths", "weaknesses", "coachingTips", "meddpicAnalysis"]
+          required: ["score", "scoreRationale", "strengths", "weaknesses", "coachingTips", "meddpicAnalysis"]
         }
       }
     });
@@ -167,6 +169,7 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
     // Fallback if JSON parsing fails or API errors
     return {
       score: 0,
+      scoreRationale: "Could not generate score.",
       strengths: ["Could not analyze"],
       weaknesses: ["Could not analyze"],
       coachingTips: "An error occurred while generating feedback. Please try again.",

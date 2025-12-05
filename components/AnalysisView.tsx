@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import { FeedbackResult, Message, SimulationConfig } from '../types';
 import { generateFeedback } from '../services/geminiService';
@@ -11,6 +12,9 @@ interface AnalysisViewProps {
 const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart }) => {
   const [feedback, setFeedback] = useState<FeedbackResult | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // Filter for flagged messages
+  const flaggedMessages = messages.filter(m => m.flagged);
 
   useEffect(() => {
     const fetchFeedback = async () => {
@@ -55,7 +59,7 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart
             <h1 className="text-3xl font-bold text-gray-900">Feedback</h1>
             <p className="text-gray-500 mt-1">Session with {config.icp.role} at {config.icp.companyType}</p>
           </div>
-          <div className="flex flex-col items-center">
+          <div className="flex flex-col items-center relative group cursor-help">
              <div className={`text-5xl font-bold ${
                  feedback.score >= 80 ? 'text-green-600' : 
                  feedback.score >= 60 ? 'text-yellow-500' : 'text-red-500'
@@ -63,6 +67,12 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart
                {feedback.score}
              </div>
              <div className="text-sm font-medium text-gray-400 uppercase tracking-wide mt-1">Score</div>
+             
+             {/* Score Tooltip */}
+             <div className="absolute top-full mt-3 right-1/2 translate-x-1/2 w-64 p-3 bg-gray-900 text-white text-xs rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none z-10 text-center leading-relaxed">
+                 <div className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-gray-900 rotate-45"></div>
+                 {feedback.scoreRationale || "Score calculation based on objection handling, discovery depth, and closing strength."}
+             </div>
           </div>
         </div>
 
@@ -145,6 +155,31 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart
             {feedback.coachingTips}
           </p>
         </div>
+
+        {/* Flagged Moments Section */}
+        {flaggedMessages.length > 0 && (
+            <div className="bg-orange-50 rounded-2xl p-8 border border-orange-100 shadow-sm">
+                <h3 className="text-lg font-bold text-orange-900 mb-4 flex items-center gap-2">
+                    <svg className="w-5 h-5 text-orange-600" fill="currentColor" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 22v-7"></path>
+                    </svg>
+                    Flagged Moments for Review
+                </h3>
+                <p className="text-sm text-orange-800 mb-4">You flagged these responses during the session to review later.</p>
+                <div className="space-y-4">
+                    {flaggedMessages.map((m, i) => (
+                        <div key={m.id} className="bg-white p-4 rounded-xl border border-orange-200 shadow-sm">
+                            <div className="flex justify-between items-center mb-2">
+                                <span className="text-xs font-bold uppercase text-orange-600 tracking-wider">{config.icp.role} said:</span>
+                                <span className="text-xs text-gray-400">Time: {new Date(m.timestamp).toLocaleTimeString()}</span>
+                            </div>
+                            <p className="text-gray-800 leading-relaxed italic">"{m.text}"</p>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        )}
 
         {/* Transcript Review Accordion (Simplified) */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">

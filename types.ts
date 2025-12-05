@@ -1,3 +1,4 @@
+
 export enum AppMode {
   SETUP = 'SETUP',
   SIMULATION = 'SIMULATION',
@@ -30,6 +31,7 @@ export interface Message {
   role: 'user' | 'model' | 'system';
   text: string;
   timestamp: number;
+  flagged?: boolean;
 }
 
 export interface MEDDPICStatus {
@@ -50,6 +52,7 @@ export interface MEDDPICAnalysis {
 
 export interface FeedbackResult {
   score: number;
+  scoreRationale: string;
   strengths: string[];
   weaknesses: string[];
   coachingTips: string;

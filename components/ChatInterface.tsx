@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef } from 'react';
 import { Message, SimulationConfig } from '../types';
 import { createSimulationChat, sendMessageToAgent, connectToLiveSession, createBlob, decodeAudioData, decode } from '../services/geminiService';
@@ -84,6 +85,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, liveInputTranscript, liveOutputTranscript]);
+
+  const toggleFlag = (id: string) => {
+    setMessages(prev => prev.map(m => 
+        m.id === id ? { ...m, flagged: !m.flagged } : m
+    ));
+  };
 
   const startVoiceSession = async () => {
     setIsVoiceMode(true);
@@ -403,16 +410,39 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
         {messages.map((msg) => (
           <div
             key={msg.id}
-            className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+            className={`flex w-full ${msg.role === 'user' ? 'justify-end' : 'justify-start'} group`}
           >
-            <div
-              className={`max-w-[80%] rounded-2xl px-5 py-3 shadow-sm ${
-                msg.role === 'user'
-                  ? 'bg-indigo-600 text-white rounded-br-none'
-                  : 'bg-white text-gray-800 border border-gray-200 rounded-bl-none'
-              }`}
-            >
-              <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
+             {/* Wrapper for bubble and action button */}
+             <div className={`flex items-center gap-2 max-w-[85%] ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
+                
+                {/* Chat Bubble */}
+                <div
+                    className={`rounded-2xl px-5 py-3 shadow-sm ${
+                    msg.role === 'user'
+                        ? 'bg-indigo-600 text-white rounded-br-none'
+                        : 'bg-white text-gray-800 border border-gray-200 rounded-bl-none'
+                    }`}
+                >
+                    <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
+                </div>
+
+                {/* Flag Action Button (Only for Model Messages) */}
+                {msg.role === 'model' && (
+                    <button 
+                        onClick={() => toggleFlag(msg.id)}
+                        className={`p-2 rounded-full hover:bg-gray-100 transition-all ${
+                            msg.flagged 
+                                ? 'text-orange-500 opacity-100 bg-orange-50' 
+                                : 'text-gray-400 opacity-0 group-hover:opacity-100'
+                        }`}
+                        title={msg.flagged ? "Flagged for review" : "Flag this response to review later"}
+                    >
+                        <svg className="w-5 h-5" fill={msg.flagged ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 22v-7"></path>
+                        </svg>
+                    </button>
+                )}
             </div>
           </div>
         ))}
