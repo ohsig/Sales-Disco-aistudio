@@ -1,0 +1,431 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Message, SimulationConfig } from '../types';
+import { createSimulationChat, sendMessageToAgent, connectToLiveSession, createBlob, decodeAudioData, decode } from '../services/geminiService';
+import { Chat, LiveServerMessage } from '@google/genai';
+
+interface ChatInterfaceProps {
+  config: SimulationConfig;
+  onEndSession: (messages: Message[]) => void;
+}
+
+const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) => {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [inputText, setInputText] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  
+  // Text Chat State
+  const [chatSession, setChatSession] = useState<Chat | null>(null);
+  
+  // Voice Chat State
+  const [isVoiceMode, setIsVoiceMode] = useState(false);
+  const [isVoiceConnected, setIsVoiceConnected] = useState(false);
+  const [isMicActive, setIsMicActive] = useState(false);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+  
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Audio Refs
+  const inputAudioContextRef = useRef<AudioContext | null>(null);
+  const outputAudioContextRef = useRef<AudioContext | null>(null);
+  const nextStartTimeRef = useRef<number>(0);
+  const sourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
+  const sessionPromiseRef = useRef<Promise<any> | null>(null);
+
+  // Temporary transcription state
+  const [liveInputTranscript, setLiveInputTranscript] = useState('');
+  const [liveOutputTranscript, setLiveOutputTranscript] = useState('');
+
+  // Initialize Text Chat (Default)
+  useEffect(() => {
+    if (!isVoiceMode) {
+        const initChat = async () => {
+        const session = createSimulationChat(config);
+        setChatSession(session);
+        
+        setIsLoading(true);
+        try {
+            const initialPrompt = "Start the conversation by answering the phone or greeting me as if I just walked into your office (depending on context). Keep it short.";
+            const response = await sendMessageToAgent(session, initialPrompt);
+            
+            const initialMsg: Message = {
+            id: Date.now().toString(),
+            role: 'model',
+            text: response,
+            timestamp: Date.now()
+            };
+            setMessages([initialMsg]);
+        } catch (err) {
+            console.error("Failed to start chat", err);
+        } finally {
+            setIsLoading(false);
+        }
+        };
+
+        if (messages.length === 0) {
+            initChat();
+        }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isVoiceMode]);
+
+  // Clean up audio on unmount or mode switch
+  useEffect(() => {
+    return () => {
+        disconnectVoice();
+    };
+  }, []);
+
+  // Auto-scroll
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, liveInputTranscript, liveOutputTranscript]);
+
+  const startVoiceSession = async () => {
+    setIsVoiceMode(true);
+    setIsVoiceConnected(false);
+    setConnectionError(null);
+    
+    try {
+        // Setup Audio Contexts
+        const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+        inputAudioContextRef.current = new AudioContextClass({ sampleRate: 16000 });
+        outputAudioContextRef.current = new AudioContextClass({ sampleRate: 24000 });
+        
+        // Resume contexts (browser autoplay policy)
+        if (outputAudioContextRef.current.state === 'suspended') {
+            await outputAudioContextRef.current.resume();
+        }
+
+        const inputCtx = inputAudioContextRef.current;
+        const outputCtx = outputAudioContextRef.current;
+
+        // Connection Timeout Safety
+        const connectionTimeout = setTimeout(() => {
+            if (!isVoiceConnected && isVoiceMode) {
+                setConnectionError("Connection timed out. Checking network...");
+                disconnectVoice();
+            }
+        }, 10000);
+        
+        // Connect to Live API
+        console.log("Connecting to Gemini Live API...");
+        sessionPromiseRef.current = connectToLiveSession(config, {
+            onopen: async () => {
+                clearTimeout(connectionTimeout);
+                console.log("Voice Session Opened");
+                setIsVoiceConnected(true);
+                setIsMicActive(true);
+                
+                // Setup Microphone Stream
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    const source = inputCtx.createMediaStreamSource(stream);
+                    const scriptProcessor = inputCtx.createScriptProcessor(4096, 1, 1);
+                    
+                    scriptProcessor.onaudioprocess = (e) => {
+                        if (!sessionPromiseRef.current) return;
+                        
+                        const inputData = e.inputBuffer.getChannelData(0);
+                        const pcmBlob = createBlob(inputData);
+                        sessionPromiseRef.current.then((session) => {
+                            if (session) session.sendRealtimeInput({ media: pcmBlob });
+                        }).catch(e => console.error("Send input error:", e));
+                    };
+                    
+                    source.connect(scriptProcessor);
+                    scriptProcessor.connect(inputCtx.destination);
+                } catch (e) {
+                    console.error("Microphone access denied", e);
+                    setConnectionError("Microphone access denied.");
+                    setIsMicActive(false);
+                }
+            },
+            onmessage: async (msg: LiveServerMessage) => {
+                // Handle Audio Output
+                const base64Audio = msg.serverContent?.modelTurn?.parts?.[0]?.inlineData?.data;
+                if (base64Audio && outputCtx) {
+                    nextStartTimeRef.current = Math.max(nextStartTimeRef.current, outputCtx.currentTime);
+                    
+                    const audioBuffer = await decodeAudioData(
+                        decode(base64Audio),
+                        outputCtx,
+                        24000,
+                        1
+                    );
+                    
+                    const source = outputCtx.createBufferSource();
+                    source.buffer = audioBuffer;
+                    source.connect(outputCtx.destination);
+                    source.start(nextStartTimeRef.current);
+                    nextStartTimeRef.current += audioBuffer.duration;
+                    
+                    sourcesRef.current.add(source);
+                    source.onended = () => sourcesRef.current.delete(source);
+                }
+
+                // Handle Transcriptions
+                if (msg.serverContent?.inputTranscription) {
+                    setLiveInputTranscript(prev => prev + msg.serverContent!.inputTranscription!.text);
+                }
+                if (msg.serverContent?.outputTranscription) {
+                    setLiveOutputTranscript(prev => prev + msg.serverContent!.outputTranscription!.text);
+                }
+
+                // Handle Turn Complete (Commit messages)
+                if (msg.serverContent?.turnComplete) {
+                    setMessages(prev => {
+                        return prev;
+                    });
+                    commitTranscripts();
+                }
+
+                // Handle Interruption
+                if (msg.serverContent?.interrupted) {
+                    sourcesRef.current.forEach(source => source.stop());
+                    sourcesRef.current.clear();
+                    nextStartTimeRef.current = 0;
+                }
+            },
+            onclose: (e) => {
+                console.log("Voice Session Closed", e);
+                setIsVoiceConnected(false);
+            },
+            onerror: (err) => {
+                console.error("Voice Session Error", err);
+                setConnectionError(`Connection failed: ${JSON.stringify(err)}`);
+                setIsVoiceConnected(false);
+            }
+        });
+    } catch (err) {
+        console.error("Setup Error", err);
+        setConnectionError("Failed to initialize audio. Check permissions.");
+        disconnectVoice();
+    }
+  };
+
+  const commitTranscripts = () => {
+      // Move live transcripts to permanent message history
+      setLiveInputTranscript(currentInput => {
+          if (currentInput.trim()) {
+              setMessages(prev => [...prev, {
+                  id: Date.now().toString(),
+                  role: 'user',
+                  text: currentInput.trim(),
+                  timestamp: Date.now()
+              }]);
+          }
+          return '';
+      });
+      
+      setLiveOutputTranscript(currentOutput => {
+          if (currentOutput.trim()) {
+              setMessages(prev => [...prev, {
+                  id: (Date.now() + 1).toString(),
+                  role: 'model',
+                  text: currentOutput.trim(),
+                  timestamp: Date.now() + 1
+              }]);
+          }
+          return '';
+      });
+  };
+
+  const disconnectVoice = () => {
+      // Close session
+      sessionPromiseRef.current?.then(session => {
+          if(session.close) session.close(); 
+      }).catch(() => {});
+      sessionPromiseRef.current = null;
+      
+      // Close contexts
+      if (inputAudioContextRef.current && inputAudioContextRef.current.state !== 'closed') {
+          inputAudioContextRef.current.close();
+      }
+      if (outputAudioContextRef.current && outputAudioContextRef.current.state !== 'closed') {
+          outputAudioContextRef.current.close();
+      }
+      
+      setIsVoiceMode(false);
+      setIsVoiceConnected(false);
+      setIsMicActive(false);
+      
+      // Commit any remaining text
+      commitTranscripts();
+  };
+
+  const handleSend = async () => {
+    if (!inputText.trim() || !chatSession || isLoading) return;
+
+    const userMsg: Message = {
+      id: Date.now().toString(),
+      role: 'user',
+      text: inputText,
+      timestamp: Date.now()
+    };
+
+    setMessages(prev => [...prev, userMsg]);
+    setInputText('');
+    setIsLoading(true);
+
+    try {
+      const aiResponseText = await sendMessageToAgent(chatSession, userMsg.text);
+      const aiMsg: Message = {
+        id: (Date.now() + 1).toString(),
+        role: 'model',
+        text: aiResponseText,
+        timestamp: Date.now() + 1
+      };
+      setMessages(prev => [...prev, aiMsg]);
+    } catch (error) {
+      console.error("Error sending message", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-full bg-gray-50">
+      {/* Header */}
+      <div className="bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center shadow-sm z-10">
+        <div>
+          <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+            <span className={`w-2 h-2 rounded-full ${isVoiceConnected ? 'bg-red-500 animate-pulse' : 'bg-green-500'}`}></span>
+            {isVoiceMode ? 'Voice Call' : 'Live Chat'} with {config.icp.role}
+          </h2>
+          <p className="text-xs text-gray-500">{config.icp.companyType} • {config.icp.industry}</p>
+        </div>
+        
+        <div className="flex gap-3">
+            {!isVoiceMode ? (
+                <button
+                    onClick={startVoiceSession}
+                    className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-sm font-medium transition-colors"
+                >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
+                    Switch to Voice
+                </button>
+            ) : (
+                <button
+                    onClick={disconnectVoice}
+                    className="flex items-center gap-2 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-sm font-medium transition-colors"
+                >
+                    Switch to Text
+                </button>
+            )}
+
+            <button 
+                onClick={() => {
+                    if(isVoiceMode) disconnectVoice();
+                    onEndSession(messages);
+                }}
+                className="px-4 py-2 bg-red-50 text-red-600 border border-red-200 rounded-lg hover:bg-red-100 text-sm font-medium transition-colors"
+            >
+                End Session
+            </button>
+        </div>
+      </div>
+
+      {/* Chat Area */}
+      <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        {messages.map((msg) => (
+          <div
+            key={msg.id}
+            className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+          >
+            <div
+              className={`max-w-[80%] rounded-2xl px-5 py-3 shadow-sm ${
+                msg.role === 'user'
+                  ? 'bg-indigo-600 text-white rounded-br-none'
+                  : 'bg-white text-gray-800 border border-gray-200 rounded-bl-none'
+              }`}
+            >
+              <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
+            </div>
+          </div>
+        ))}
+        
+        {/* Live Transcripts */}
+        {liveInputTranscript && (
+            <div className="flex justify-end opacity-70">
+                <div className="max-w-[80%] rounded-2xl px-5 py-3 shadow-sm bg-indigo-400 text-white rounded-br-none italic">
+                     <p>{liveInputTranscript}...</p>
+                </div>
+            </div>
+        )}
+        {liveOutputTranscript && (
+            <div className="flex justify-start opacity-70">
+                <div className="max-w-[80%] rounded-2xl px-5 py-3 shadow-sm bg-gray-50 text-gray-600 border border-gray-200 rounded-bl-none italic">
+                     <p>{liveOutputTranscript}...</p>
+                </div>
+            </div>
+        )}
+
+        {isLoading && !isVoiceMode && (
+          <div className="flex justify-start">
+            <div className="bg-white border border-gray-200 rounded-2xl rounded-bl-none px-5 py-4 shadow-sm flex gap-2 items-center">
+               <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+               <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+               <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+            </div>
+          </div>
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Input Area */}
+      <div className="bg-white border-t border-gray-200 p-4">
+        {isVoiceMode ? (
+            <div className="h-20 flex flex-col items-center justify-center gap-2 animate-fadeIn">
+                <div className="flex items-center gap-4">
+                    <div className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 ${isMicActive ? 'bg-red-500 shadow-lg scale-110' : 'bg-gray-300'}`}>
+                        <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
+                    </div>
+                    <div className="text-gray-500 font-medium">
+                        {isVoiceConnected ? "Listening... Speak naturally." : connectionError ? <span className="text-red-500">{connectionError}</span> : "Connecting to voice..."}
+                    </div>
+                </div>
+                {connectionError && (
+                    <button onClick={startVoiceSession} className="text-xs text-indigo-600 underline">Retry Connection</button>
+                )}
+            </div>
+        ) : (
+            <div className="max-w-4xl mx-auto flex gap-4">
+            <textarea
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                onKeyDown={handleKeyPress}
+                placeholder="Type your response here..."
+                className="flex-1 resize-none border border-gray-300 rounded-xl p-3 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none shadow-sm bg-blue-50 text-gray-900"
+                rows={2}
+            />
+            <button
+                onClick={handleSend}
+                disabled={isLoading || !inputText.trim()}
+                className={`px-6 rounded-xl font-medium transition-all ${
+                isLoading || !inputText.trim()
+                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                    : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-md'
+                }`}
+            >
+                Send
+            </button>
+            </div>
+        )}
+        {!isVoiceMode && (
+             <p className="text-center text-xs text-gray-400 mt-2">
+                 Press Enter to send. This is a secure simulation.
+             </p>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default ChatInterface;

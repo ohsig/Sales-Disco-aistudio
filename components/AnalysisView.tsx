@@ -1,0 +1,140 @@
+import React, { useEffect, useState } from 'react';
+import { FeedbackResult, Message, SimulationConfig } from '../types';
+import { generateFeedback } from '../services/geminiService';
+
+interface AnalysisViewProps {
+  messages: Message[];
+  config: SimulationConfig;
+  onRestart: () => void;
+}
+
+const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart }) => {
+  const [feedback, setFeedback] = useState<FeedbackResult | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchFeedback = async () => {
+      try {
+        const result = await generateFeedback(config, messages);
+        setFeedback(result);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchFeedback();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center bg-gray-50">
+        <div className="w-16 h-16 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-6"></div>
+        <h2 className="text-xl font-semibold text-gray-700">Analyzing your pitch...</h2>
+        <p className="text-gray-500 mt-2">Our AI coach is reviewing the transcript against your ICP.</p>
+      </div>
+    );
+  }
+
+  if (!feedback) {
+    return (
+      <div className="p-10 text-center">
+        <p className="text-red-500">Failed to load feedback.</p>
+        <button onClick={onRestart} className="mt-4 text-indigo-600 underline">Try Again</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-full bg-gray-50 overflow-y-auto p-8">
+      <div className="max-w-4xl mx-auto space-y-8">
+        {/* Header Card */}
+        <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100 flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Performance Review</h1>
+            <p className="text-gray-500 mt-1">Session with {config.icp.role} at {config.icp.companyType}</p>
+          </div>
+          <div className="flex flex-col items-center">
+             <div className={`text-5xl font-bold ${
+                 feedback.score >= 80 ? 'text-green-600' : 
+                 feedback.score >= 60 ? 'text-yellow-500' : 'text-red-500'
+             }`}>
+               {feedback.score}
+             </div>
+             <div className="text-sm font-medium text-gray-400 uppercase tracking-wide mt-1">Score</div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          {/* Strengths */}
+          <div className="bg-white rounded-2xl p-6 shadow-sm border border-green-100">
+            <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+              <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+              Strengths
+            </h3>
+            <ul className="space-y-3">
+              {feedback.strengths.map((s, i) => (
+                <li key={i} className="flex gap-3 text-gray-600 text-sm">
+                  <span className="text-green-500 font-bold">•</span>
+                  {s}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Weaknesses */}
+          <div className="bg-white rounded-2xl p-6 shadow-sm border border-red-100">
+            <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+              <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+              Areas for Improvement
+            </h3>
+            <ul className="space-y-3">
+              {feedback.weaknesses.map((w, i) => (
+                <li key={i} className="flex gap-3 text-gray-600 text-sm">
+                  <span className="text-red-500 font-bold">•</span>
+                  {w}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        {/* Coaching Tips */}
+        <div className="bg-indigo-50 rounded-2xl p-8 border border-indigo-100">
+          <h3 className="text-lg font-bold text-indigo-900 mb-3">Coach's Corner</h3>
+          <p className="text-indigo-800 leading-relaxed">
+            {feedback.coachingTips}
+          </p>
+        </div>
+
+        {/* Transcript Review Accordion (Simplified) */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+           <div className="px-6 py-4 border-b border-gray-100 bg-gray-50">
+             <h3 className="font-semibold text-gray-700">Transcript History</h3>
+           </div>
+           <div className="max-h-60 overflow-y-auto p-4 bg-gray-50 text-sm text-gray-600 space-y-2">
+             {messages.filter(m => m.role !== 'system').map(m => (
+               <div key={m.id}>
+                 <span className={`font-bold ${m.role === 'user' ? 'text-indigo-600' : 'text-gray-800'}`}>
+                   {m.role === 'user' ? 'You' : config.icp.role}:
+                 </span> {m.text}
+               </div>
+             ))}
+           </div>
+        </div>
+
+        <div className="flex justify-center pt-6 pb-12">
+          <button 
+            onClick={onRestart}
+            className="px-8 py-3 bg-gray-900 text-white font-semibold rounded-lg hover:bg-black transition-colors shadow-lg"
+          >
+            Start New Session
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default AnalysisView;

@@ -1,0 +1,7 @@
+{
+  "name": "Immuta Disco Party",
+  "description": "An AI-powered sales roleplay agent for Account Executives to practice pitches against custom Ideal Customer Profiles (ICPs).",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
