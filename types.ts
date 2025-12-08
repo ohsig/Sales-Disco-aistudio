@@ -6,11 +6,13 @@ export enum AppMode {
 }
 
 export interface ICPConfig {
+  name: string;
   role: string;
   companyType: string;
   industry: string;
   painPoints: string;
   tone: string; // e.g., "Skeptical", "Busy", "Curious"
+  voice: string; // 'Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr'
 }
 
 export interface ProductConfig {

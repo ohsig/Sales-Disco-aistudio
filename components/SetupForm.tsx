@@ -1,3 +1,4 @@
+
 import React, { useState, useRef, useEffect } from 'react';
 import { SimulationConfig } from '../types';
 
@@ -18,6 +19,8 @@ const PRESET_ICPS = [
     {
         name: "Director of Analytics - F500 Pharma",
         config: {
+            name: "David Martinez",
+            voice: "Charon",
             role: "Director of Analytics & Business Intelligence",
             companyType: "Fortune 500 Pharmaceutical Company",
             industry: "Pharma / Life Sciences",
@@ -28,6 +31,8 @@ const PRESET_ICPS = [
     {
         name: "Director of Data Gov - F100 Bank",
         config: {
+            name: "Sarah Chen",
+            voice: "Kore",
             role: "Director of Data Governance & Analytics",
             companyType: "Fortune 100 Financial Services Bank",
             industry: "Financial Services / Banking",
@@ -291,6 +296,33 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
                 <p className="text-xs text-indigo-500 mt-2 ml-1">
                     Templates include detailed pain points, technical context, and personality traits for realistic simulations.
                 </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                <input
+                  type="text"
+                  className={inputClass}
+                  value={config.icp.name}
+                  onChange={(e) => handleICPChange('name', e.target.value)}
+                  placeholder="e.g. David Martinez"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Voice</label>
+                <select
+                  className={inputClass}
+                  value={config.icp.voice}
+                  onChange={(e) => handleICPChange('voice', e.target.value)}
+                >
+                    <option value="Puck">Puck (Male - Generic)</option>
+                    <option value="Charon">Charon (Male - Deep/Confident)</option>
+                    <option value="Kore">Kore (Female - Caring/Calm)</option>
+                    <option value="Fenrir">Fenrir (Male - Intense)</option>
+                    <option value="Zephyr">Zephyr (Female - Bright)</option>
+                </select>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">

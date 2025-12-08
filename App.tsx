@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import SetupForm from './components/SetupForm';
 import ChatInterface from './components/ChatInterface';
@@ -7,11 +8,13 @@ import { AppMode, SimulationConfig, Message } from './types';
 // Default Demo Data
 const DEFAULT_CONFIG: SimulationConfig = {
   icp: {
+    name: "Dr. Evelyn Reed",
     role: "VP of Data Architecture",
     companyType: "Fortune 100 Pharma",
     industry: "Pharma",
     painPoints: "Data too easily accessible or overprovisioned in some cases and other cases, too strict and slow to get access to valuable, sensitive data.",
-    tone: "Direct, skeptical of new tools, technically savvy, well educated in data governance and security"
+    tone: "Direct, skeptical of new tools, technically savvy, well educated in data governance and security",
+    voice: "Kore" // Female voice
   },
   product: {
     name: "Immuta Provision and Governance platform",

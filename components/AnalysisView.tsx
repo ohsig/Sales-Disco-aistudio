@@ -1,6 +1,5 @@
-
 import React, { useEffect, useState } from 'react';
-import { FeedbackResult, Message, SimulationConfig } from '../types';
+import { FeedbackResult, Message, SimulationConfig, MEDDPICStatus } from '../types';
 import { generateFeedback } from '../services/geminiService';
 
 interface AnalysisViewProps {
@@ -12,6 +11,7 @@ interface AnalysisViewProps {
 const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart }) => {
   const [feedback, setFeedback] = useState<FeedbackResult | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showMeddpic, setShowMeddpic] = useState(false);
 
   // Filter for flagged messages
   const flaggedMessages = messages.filter(m => m.flagged);
@@ -76,44 +76,6 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart
           </div>
         </div>
 
-        {/* MEDDPIC Scorecard */}
-        {feedback.meddpicAnalysis && (
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200">
-             <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
-                MEDDPIC Qualification Scorecard
-             </h3>
-             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                 {Object.entries(feedback.meddpicAnalysis).map(([key, value]) => {
-                     const statusColor = 
-                        value.status.toLowerCase().includes('high') ? 'bg-green-100 text-green-800 border-green-200' :
-                        value.status.toLowerCase().includes('medium') ? 'bg-yellow-100 text-yellow-800 border-yellow-200' :
-                        'bg-red-100 text-red-800 border-red-200';
-                     
-                     // Format key (e.g., economicBuyer -> Economic Buyer)
-                     const label = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
-                     const letter = label.charAt(0); // M, E, D, etc.
-
-                     return (
-                         <div key={key} className="flex gap-3 p-3 border border-gray-100 rounded-lg">
-                             <div className={`w-10 h-10 flex items-center justify-center rounded-lg font-bold text-xl shrink-0 ${statusColor}`}>
-                                 {letter}
-                             </div>
-                             <div>
-                                 <div className="flex items-center gap-2 mb-1">
-                                     <span className="font-semibold text-gray-900">{label}</span>
-                                     <span className={`text-xs px-2 py-0.5 rounded-full border ${statusColor}`}>
-                                         {value.status}
-                                     </span>
-                                 </div>
-                                 <p className="text-sm text-gray-600 leading-tight">{value.comment}</p>
-                             </div>
-                         </div>
-                     );
-                 })}
-             </div>
-          </div>
-        )}
-
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {/* Strengths */}
           <div className="bg-white rounded-2xl p-6 shadow-sm border border-green-100">
@@ -155,6 +117,63 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart
             {feedback.coachingTips}
           </p>
         </div>
+
+        {/* MEDDPIC Scorecard (Collapsible) */}
+        {feedback.meddpicAnalysis && (
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden transition-all duration-200">
+             <button 
+                onClick={() => setShowMeddpic(!showMeddpic)}
+                className="w-full flex items-center justify-between p-6 hover:bg-gray-50 transition-colors text-left focus:outline-none"
+             >
+                 <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                    MEDDPIC Qualification Scorecard
+                 </h3>
+                 <svg 
+                    className={`w-5 h-5 text-gray-500 transform transition-transform duration-200 ${showMeddpic ? 'rotate-180' : ''}`} 
+                    fill="none" 
+                    stroke="currentColor" 
+                    viewBox="0 0 24 24"
+                 >
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                 </svg>
+             </button>
+             
+             {showMeddpic && (
+                 <div className="px-6 pb-6 pt-0 animate-fadeIn border-t border-gray-100">
+                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-6">
+                         {Object.entries(feedback.meddpicAnalysis).map(([key, rawValue]) => {
+                             const value = rawValue as MEDDPICStatus;
+                             const statusColor = 
+                                value.status.toLowerCase().includes('high') ? 'bg-green-100 text-green-800 border-green-200' :
+                                value.status.toLowerCase().includes('medium') ? 'bg-yellow-100 text-yellow-800 border-yellow-200' :
+                                'bg-red-100 text-red-800 border-red-200';
+                             
+                             // Format key (e.g., economicBuyer -> Economic Buyer)
+                             const label = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+                             const letter = label.charAt(0); // M, E, D, etc.
+
+                             return (
+                                 <div key={key} className="flex gap-3 p-3 border border-gray-100 rounded-lg">
+                                     <div className={`w-10 h-10 flex items-center justify-center rounded-lg font-bold text-xl shrink-0 ${statusColor}`}>
+                                         {letter}
+                                     </div>
+                                     <div>
+                                         <div className="flex items-center gap-2 mb-1">
+                                             <span className="font-semibold text-gray-900">{label}</span>
+                                             <span className={`text-xs px-2 py-0.5 rounded-full border ${statusColor}`}>
+                                                 {value.status}
+                                             </span>
+                                         </div>
+                                         <p className="text-sm text-gray-600 leading-tight">{value.comment}</p>
+                                     </div>
+                                 </div>
+                             );
+                         })}
+                     </div>
+                 </div>
+             )}
+          </div>
+        )}
 
         {/* Flagged Moments Section */}
         {flaggedMessages.length > 0 && (

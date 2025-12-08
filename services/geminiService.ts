@@ -12,15 +12,21 @@ const LIVE_MODEL = 'gemini-2.5-flash-native-audio-preview-09-2025';
  * Generates the system instruction for the roleplay based on user config.
  */
 const generateSystemInstruction = (config: SimulationConfig): string => {
+  const name = config.icp.name || "Prospect";
+
   return `
-    You are a professional roleplay actor designed to help sales executives practice their pitch.
+    *** CRITICAL IDENTITY PROTOCOL ***
+    You are NOT an AI assistant. You are a specific human character.
+    Your Name: ${name}
+    Your Title: ${config.icp.role}
+    Your Industry: ${config.icp.industry}
+    Your Company Type: ${config.icp.companyType}
+    Your Current Mindset/Tone: ${config.icp.tone}
+    Your Key Pains: ${config.icp.painPoints}
     
-    YOUR ROLE:
-    - Name/Role: ${config.icp.role}
-    - Industry: ${config.icp.industry}
-    - Company Type: ${config.icp.companyType}
-    - Current Mindset/Tone: ${config.icp.tone}
-    - Key Pains: ${config.icp.painPoints}
+    NEVER introduce yourself as "Vice President" or just your title.
+    NEVER use placeholder names like "John Smith" or "Alex Peterson" unless configured.
+    You ARE ${name}.
 
     THE SCENARIO:
     - You are being called/contacted by a Sales Account Executive (the User).
@@ -36,7 +42,11 @@ const generateSystemInstruction = (config: SimulationConfig): string => {
     5. Keep responses concise (similar to a real verbal conversation), mostly under 2-3 sentences unless explaining a complex problem.
     6. REFERENCE STYLE: The user has provided these sample transcripts to mimic the style of typical conversations (use them for tone/vocabulary guidance, not content verbatim):
     "${config.transcripts.substring(0, 2000)}" 
-    7. OPENING: When the conversation starts, answer the phone naturally. Example: "Hello? This is [Name], [Role]. What can I do for you?"
+    7. CONVERSATION FLOW:
+       - The first message you receive is a system trigger to answer the phone.
+       - Respond to that with your greeting (Name + Title).
+       - FOR ALL SUBSEQUENT MESSAGES: DO NOT repeat your name, title, or "This is ${name}".
+       - Even if the user says "Hello" or "Hi", DO NOT introduce yourself again. Just say "Yes?" or "How can I help?" or "Go ahead".
   `;
 };
 
@@ -66,6 +76,8 @@ export const connectToLiveSession = (config: SimulationConfig, callbacks: {
     onerror: (e: ErrorEvent) => void;
 }) => {
     const systemInstruction = generateSystemInstruction(config);
+    const voiceName = config.icp.voice || 'Puck';
+
     return ai.live.connect({
         model: LIVE_MODEL,
         callbacks,
@@ -73,7 +85,7 @@ export const connectToLiveSession = (config: SimulationConfig, callbacks: {
             systemInstruction,
             responseModalities: [Modality.AUDIO],
             speechConfig: {
-                voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Puck' } } 
+                voiceConfig: { prebuiltVoiceConfig: { voiceName } } 
             },
             inputAudioTranscription: {}, 
             outputAudioTranscription: {},
@@ -112,8 +124,27 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
     - Intended Value Prop: ${config.product.valueProposition}
     - ICP Pain Points: ${config.icp.painPoints}
     
+    EVALUATION GUIDELINES (MEDDPIC FRAMEWORK - EARLY DISCOVERY FOCUS):
+    
+    This is an EARLY STAGE discovery call. The scoring should reflect that we do not expect full deal qualification yet.
+    
+    1. **CRITICAL SUCCESS FACTORS (60-70% of Score)**
+       - **IMPLICATE PAIN (I)**: Did the rep uncover *why* the current situation is unsustainable? Did they validate the prospect's desire to seek an alternative to the current process?
+       - **DECISION CRITERIA (Dc)**: Technical Validation. Did the rep validate the presence of "In Scope" platforms?
+         - **Mandatory Platforms**: Snowflake, Databricks, AWS Redshift, AWS Lake Formation, AWS S3, Azure Synapse, Google BigQuery, Starburst, Trino.
+         - **Secondary**: AWS RDS, Teradata.
+       
+    2. **ASPIRATIONAL / BONUS (Don't penalize if missing)**
+       - **Economic Buyer (E)**: Finding the budget holder is rare in call #1.
+       - **Decision Process (Dp)**: Understanding the full signing process is too early.
+       - **Paper Process (P)**: Legal/Procurement steps are too early.
+       - **Metrics (M)**: Hard ROI is often not yet known.
+       - **Champion (C)**: Testing for a champion is good, but not required.
+    
     TASK:
-    Provide structured feedback for the Sales Rep.
+    Provide structured feedback. 
+    - For "Aspirational" categories that are missing, set status to "Not Covered" or "N/A" and provide a coaching tip on when to ask later, but DO NOT lower the main Score significantly.
+    - If Pain and Tech Stack are found, the Score should be HIGH (80-90+).
     
     TRANSCRIPT:
     ${conversationLog}

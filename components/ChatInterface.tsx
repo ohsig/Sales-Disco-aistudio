@@ -50,7 +50,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
         
         setIsLoading(true);
         try {
-            const initialPrompt = "Start the conversation by answering the phone. You are busy but professional. State your name and title, then ask what the caller needs. Example: 'Hello? This is [Name], [Title]. What can I do for you?'";
+            const initialPrompt = `[SYSTEM EVENT: PHONE RINGING]
+            
+INSTRUCTION: You pick up the phone.
+1. Say "Hello?".
+2. State your name (${config.icp.name || 'Prospect'}) and title (${config.icp.role}).
+3. Ask the caller what they want.
+
+Note: This is the ONLY time you will introduce yourself.`;
             const response = await sendMessageToAgent(session, initialPrompt);
             
             const initialMsg: Message = {
@@ -329,9 +336,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
       <div className="bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center shadow-sm z-10">
         <div className="flex flex-col">
           <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-            Roleplay with {config.icp.role}
+            Roleplay with {config.icp.name || config.icp.role}
           </h2>
-          <p className="text-xs text-gray-500">{config.icp.companyType} • {config.icp.industry}</p>
+          <p className="text-xs text-gray-500">{config.icp.role} • {config.icp.companyType}</p>
         </div>
         
         <div className="flex items-center gap-4">
@@ -437,9 +444,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                         }`}
                         title={msg.flagged ? "Flagged for review" : "Flag this response to review later"}
                     >
+                        {/* Wavy Flag Icon */}
                         <svg className="w-5 h-5" fill={msg.flagged ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 22v-7"></path>
+                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 21v-8a2 2 0 0 1 .5-1.5c.5 0 1 .5 1.5.5s1-.5 1.5-.5a2 2 0 0 1 1.5.5c.5 0 1 .5 1.5.5s1-.5 1.5-.5a2 2 0 0 1 1.5.5c.5 0 1 .5 1.5.5s1-.5 1.5-.5a2 2 0 0 1 1.5.5 1.5-.5 1.5.5 1.5 1.5 0 0 1 .5 1.5v6c0 .5-.5 1-1 .5s-1 .5-1.5.5a2 2 0 0 0-1.5-.5c-.5 0-1 .5-1.5.5s-1-.5-1.5-.5a2 2 0 0 0-1.5.5c-.5 0-1 .5-1.5.5s-1-.5-1.5-.5a2 2 0 0 0-1.5.5c-.5 0-1 .5-1.5.5V5" />
                         </svg>
                     </button>
                 )}
