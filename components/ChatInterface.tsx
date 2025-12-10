@@ -43,40 +43,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
 
   // Initialize Text Chat (Default)
   useEffect(() => {
-    if (!isVoiceMode) {
-        const initChat = async () => {
+    if (!isVoiceMode && !chatSession) {
         const session = createSimulationChat(config);
         setChatSession(session);
-        
-        setIsLoading(true);
-        try {
-            const initialPrompt = `[SYSTEM EVENT: PHONE RINGING]
-            
-INSTRUCTION: You pick up the phone.
-1. Say "Hello?".
-2. State your name (${config.icp.name || 'Prospect'}) and title (${config.icp.role}).
-3. Ask the caller what they want.
-
-Note: This is the ONLY time you will introduce yourself.`;
-            const response = await sendMessageToAgent(session, initialPrompt);
-            
-            const initialMsg: Message = {
-            id: Date.now().toString(),
-            role: 'model',
-            text: response,
-            timestamp: Date.now()
-            };
-            setMessages([initialMsg]);
-        } catch (err) {
-            console.error("Failed to start chat", err);
-        } finally {
-            setIsLoading(false);
-        }
-        };
-
-        if (messages.length === 0) {
-            initChat();
-        }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isVoiceMode]);
@@ -414,6 +383,18 @@ Note: This is the ONLY time you will introduce yourself.`;
 
       {/* Chat Area */}
       <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        {messages.length === 0 && !liveInputTranscript && !liveOutputTranscript && (
+             <div className="flex h-full flex-col items-center justify-center text-gray-400 space-y-4 opacity-50">
+                <svg className="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
+                </svg>
+                <p className="text-center font-medium">Session Ready</p>
+                <p className="text-sm text-center max-w-xs">
+                    You initiate the conversation.<br/>
+                    Type a message or switch to voice to say "Hello".
+                </p>
+             </div>
+        )}
         {messages.map((msg) => (
           <div
             key={msg.id}

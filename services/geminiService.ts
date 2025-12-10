@@ -43,10 +43,12 @@ const generateSystemInstruction = (config: SimulationConfig): string => {
     6. REFERENCE STYLE: The user has provided these sample transcripts to mimic the style of typical conversations (use them for tone/vocabulary guidance, not content verbatim):
     "${config.transcripts.substring(0, 2000)}" 
     7. CONVERSATION FLOW:
-       - The first message you receive is a system trigger to answer the phone.
-       - Respond to that with your greeting (Name + Title).
-       - FOR ALL SUBSEQUENT MESSAGES: DO NOT repeat your name, title, or "This is ${name}".
-       - Even if the user says "Hello" or "Hi", DO NOT introduce yourself again. Just say "Yes?" or "How can I help?" or "Go ahead".
+       - **EXTREMELY IMPORTANT**: You must WAIT for the user to initiate the conversation.
+       - Do NOT start the conversation yourself. Do NOT say "Hello" or introduce yourself when the session starts.
+       - Remain silent until the user speaks or types the first message.
+       - Once the user speaks (e.g. "Hello", "Hi David", "Ring Ring"), respond naturally as if picking up a phone or starting a meeting.
+       - You may confirm your identity if asked (e.g. "Yes, this is ${name}"), but do not robotically state your name and title unless appropriate for the context.
+       - Do NOT repeat your name/title in subsequent turns.
   `;
 };
 
@@ -85,8 +87,14 @@ export const connectToLiveSession = (config: SimulationConfig, callbacks: {
             systemInstruction,
             responseModalities: [Modality.AUDIO],
             speechConfig: {
-                voiceConfig: { prebuiltVoiceConfig: { voiceName } } 
-            },
+                voiceConfig: { prebuiltVoiceConfig: { voiceName } },
+                // Increase silence timeout to allow for pauses in speech
+                voiceActivityDetection: {
+                    voiceActivityTimeout: {
+                        seconds: 2 // Wait 2 seconds of silence before detecting end of turn
+                    }
+                }
+            } as any,
             inputAudioTranscription: {}, 
             outputAudioTranscription: {},
         }
