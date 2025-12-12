@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import { FeedbackResult, Message, SimulationConfig, MEDDPICStatus } from '../types';
 import { generateFeedback } from '../services/geminiService';
@@ -143,10 +144,20 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-6">
                          {Object.entries(feedback.meddpicAnalysis).map(([key, rawValue]) => {
                              const value = rawValue as MEDDPICStatus;
-                             const statusColor = 
-                                value.status.toLowerCase().includes('high') ? 'bg-green-100 text-green-800 border-green-200' :
-                                value.status.toLowerCase().includes('medium') ? 'bg-yellow-100 text-yellow-800 border-yellow-200' :
-                                'bg-red-100 text-red-800 border-red-200';
+                             const s = value.status.toLowerCase();
+                             
+                             let badgeColor = 'bg-gray-100 text-gray-800 border-gray-200'; // Default: Grey
+
+                             // Check for negative statuses first to prevent matching 'covered' in 'not covered'
+                             if (s.includes('not covered') || s.includes('missing') || s.includes('n/a') || s === 'no') {
+                                badgeColor = 'bg-gray-100 text-gray-800 border-gray-200';
+                             } else if (s.includes('medium') || s.includes('partial')) {
+                                 badgeColor = 'bg-blue-100 text-blue-800 border-blue-200'; // Blue (Partial)
+                             } else if (s.includes('high') || s.includes('strong') || s.includes('covered') || s.includes('yes') || s.includes('good') || s.includes('identified')) {
+                                 badgeColor = 'bg-green-100 text-green-800 border-green-200'; // Green (Covered)
+                             }
+                             
+                             const letterColor = 'bg-blue-100 text-black border-blue-200'; // Letters: Black on Light Blue
                              
                              // Format key (e.g., economicBuyer -> Economic Buyer)
                              const label = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
@@ -154,13 +165,13 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart
 
                              return (
                                  <div key={key} className="flex gap-3 p-3 border border-gray-100 rounded-lg">
-                                     <div className={`w-10 h-10 flex items-center justify-center rounded-lg font-bold text-xl shrink-0 ${statusColor}`}>
+                                     <div className={`w-10 h-10 flex items-center justify-center rounded-lg font-bold text-xl shrink-0 ${letterColor}`}>
                                          {letter}
                                      </div>
                                      <div>
                                          <div className="flex items-center gap-2 mb-1">
                                              <span className="font-semibold text-gray-900">{label}</span>
-                                             <span className={`text-xs px-2 py-0.5 rounded-full border ${statusColor}`}>
+                                             <span className={`text-xs px-2 py-0.5 rounded-full border ${badgeColor}`}>
                                                  {value.status}
                                              </span>
                                          </div>
