@@ -16,6 +16,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   
+  // Mode Selection State
+  const [showModeSelect, setShowModeSelect] = useState(true);
+  
   // Text Chat State
   const [chatSession, setChatSession] = useState<Chat | null>(null);
   
@@ -302,8 +305,50 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
     }
   };
 
+  const selectMode = (mode: 'text' | 'voice') => {
+      setShowModeSelect(false);
+      if (mode === 'voice') {
+          startVoiceSession();
+      }
+  };
+
   return (
-    <div className="flex flex-col h-full bg-gray-50">
+    <div className="flex flex-col h-full bg-gray-50 relative">
+      
+      {/* Mode Selection Modal */}
+      {showModeSelect && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-sm animate-fadeIn">
+            <div className="bg-white p-8 rounded-2xl shadow-2xl max-w-lg w-full text-center border border-gray-100 transform transition-all scale-100">
+                <h2 className="text-2xl font-bold text-gray-800 mb-2">Choose Your Simulation Mode</h2>
+                <p className="text-gray-500 mb-8">How would you like to practice your pitch with {config.icp.name}?</p>
+                
+                <div className="grid grid-cols-2 gap-4">
+                    <button 
+                        onClick={() => selectMode('text')}
+                        className="flex flex-col items-center justify-center p-6 rounded-xl border-2 border-gray-100 hover:border-indigo-600 hover:bg-indigo-50 transition-all group"
+                    >
+                        <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4 group-hover:bg-indigo-100 transition-colors">
+                            <svg className="w-6 h-6 text-gray-600 group-hover:text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+                        </div>
+                        <h3 className="font-bold text-gray-800 mb-1">Text Chat</h3>
+                        <p className="text-xs text-gray-400">Low pressure. Type your responses and think through objections.</p>
+                    </button>
+
+                    <button 
+                        onClick={() => selectMode('voice')}
+                        className="flex flex-col items-center justify-center p-6 rounded-xl border-2 border-indigo-100 hover:border-indigo-600 hover:bg-indigo-50 transition-all group bg-indigo-50/50"
+                    >
+                        <div className="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center mb-4 group-hover:bg-indigo-200 transition-colors">
+                            <svg className="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
+                        </div>
+                        <h3 className="font-bold text-gray-800 mb-1">Voice Roleplay</h3>
+                        <p className="text-xs text-gray-500">Real-time practice. Speak naturally to test handling interruptions.</p>
+                    </button>
+                </div>
+            </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center shadow-sm z-10">
         <div className="flex flex-col">
@@ -358,7 +403,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
             {!isVoiceMode ? (
                 <button
                     onClick={startVoiceSession}
-                    className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-sm font-medium transition-colors"
+                    disabled={showModeSelect}
+                    className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-sm font-medium transition-colors disabled:opacity-50"
                 >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
                     Switch to Voice
@@ -377,7 +423,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                     if(isVoiceMode) disconnectVoice();
                     onEndSession(messages);
                 }}
-                className="px-4 py-2 bg-red-50 text-red-600 border border-red-200 rounded-lg hover:bg-red-100 text-sm font-medium transition-colors"
+                disabled={showModeSelect}
+                className="px-4 py-2 bg-red-50 text-red-600 border border-red-200 rounded-lg hover:bg-red-100 text-sm font-medium transition-colors disabled:opacity-50"
             >
                 End Session
             </button>
@@ -386,15 +433,15 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
 
       {/* Chat Area */}
       <div className="flex-1 overflow-y-auto p-6 space-y-6">
-        {messages.length === 0 && !liveInputTranscript && !liveOutputTranscript && (
-             <div className="flex h-full flex-col items-center justify-center text-gray-400 space-y-4 opacity-50">
+        {messages.length === 0 && !liveInputTranscript && !liveOutputTranscript && !showModeSelect && (
+             <div className="flex h-full flex-col items-center justify-center text-gray-400 space-y-4 opacity-50 animate-fadeIn">
                 <svg className="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
                 </svg>
                 <p className="text-center font-medium">Session Ready</p>
                 <p className="text-sm text-center max-w-xs">
                     You initiate the conversation.<br/>
-                    Type a message or switch to voice to say "Hello".
+                    {isVoiceMode ? 'Speak "Hello" to start.' : 'Type a message to start.'}
                 </p>
              </div>
         )}
@@ -490,15 +537,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 onKeyDown={handleKeyPress}
+                disabled={showModeSelect}
                 placeholder="Type your response here..."
-                className="flex-1 resize-none border border-gray-300 rounded-xl p-3 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none shadow-sm bg-blue-50 text-gray-900"
+                className="flex-1 resize-none border border-gray-300 rounded-xl p-3 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none shadow-sm bg-blue-50 text-gray-900 disabled:opacity-50"
                 rows={2}
             />
             <button
                 onClick={handleSend}
-                disabled={isLoading || !inputText.trim()}
+                disabled={isLoading || !inputText.trim() || showModeSelect}
                 className={`px-6 rounded-xl font-medium transition-all ${
-                isLoading || !inputText.trim()
+                isLoading || !inputText.trim() || showModeSelect
                     ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
                     : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-md'
                 }`}
