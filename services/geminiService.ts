@@ -118,6 +118,17 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
     .map(m => `${m.role === 'user' ? 'Sales Rep' : 'Prospect'}: ${m.text}`)
     .join('\n');
 
+  if (!conversationLog.trim()) {
+    return {
+        score: 0,
+        scoreRationale: "No conversation detected.",
+        strengths: ["N/A"],
+        weaknesses: ["N/A"],
+        coachingTips: "Please engage in a conversation to receive feedback.",
+        meddpicAnalysis: undefined
+    };
+  }
+
   const prompt = `
     Analyze the following sales roleplay transcript between a Sales Rep (User) and a Prospect (AI).
     
@@ -152,6 +163,15 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
     ${conversationLog}
   `;
 
+  const meddpicItemSchema = {
+    type: Type.OBJECT,
+    properties: {
+        status: { type: Type.STRING },
+        comment: { type: Type.STRING }
+    },
+    required: ["status", "comment"]
+  };
+
   try {
     const response = await ai.models.generateContent({
       model: SALES_MODEL,
@@ -177,15 +197,16 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
             meddpicAnalysis: {
                 type: Type.OBJECT,
                 properties: {
-                    metrics: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } } },
-                    economicBuyer: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } } },
-                    decisionCriteria: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } } },
-                    decisionProcess: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } } },
-                    paperProcess: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } } },
-                    implicatePain: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } } },
-                    champion: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } } },
-                    competition: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } } }
-                }
+                    metrics: meddpicItemSchema,
+                    economicBuyer: meddpicItemSchema,
+                    decisionCriteria: meddpicItemSchema,
+                    decisionProcess: meddpicItemSchema,
+                    paperProcess: meddpicItemSchema,
+                    implicatePain: meddpicItemSchema,
+                    champion: meddpicItemSchema,
+                    competition: meddpicItemSchema
+                },
+                required: ["metrics", "economicBuyer", "decisionCriteria", "decisionProcess", "paperProcess", "implicatePain", "champion", "competition"]
             }
           },
           required: ["score", "scoreRationale", "strengths", "weaknesses", "coachingTips", "meddpicAnalysis"]
@@ -202,10 +223,10 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
     // Fallback if JSON parsing fails or API errors
     return {
       score: 0,
-      scoreRationale: "Could not generate score.",
-      strengths: ["Could not analyze"],
-      weaknesses: ["Could not analyze"],
-      coachingTips: "An error occurred while generating feedback. Please try again.",
+      scoreRationale: "Could not generate score due to an error.",
+      strengths: ["Feedback generation failed"],
+      weaknesses: ["Please try again"],
+      coachingTips: "An error occurred while generating feedback. Please ensure your API key is valid and try again.",
       meddpicAnalysis: undefined
     };
   }
