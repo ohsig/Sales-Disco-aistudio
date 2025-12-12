@@ -85,6 +85,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
         if (outputAudioContextRef.current.state === 'suspended') {
             await outputAudioContextRef.current.resume();
         }
+        if (inputAudioContextRef.current.state === 'suspended') {
+            await inputAudioContextRef.current.resume();
+        }
 
         const inputCtx = inputAudioContextRef.current;
         const outputCtx = outputAudioContextRef.current;

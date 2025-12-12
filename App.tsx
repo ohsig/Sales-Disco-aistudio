@@ -22,10 +22,7 @@ const DEFAULT_CONFIG: SimulationConfig = {
     valueProposition: "Immuta provides enterprise data security and access control that sits as a policy enforcement layer across your data platforms—Snowflake, Databricks, Starburst, and others.",
     gtmMessaging: "We enable the right users to gain access to the right data and once they have access, they only see what they are authorized to see, down to the row, column, or cell level."
   },
-  transcripts: `Prospect: "We're pretty happy with our current setup. Why should we switch?"
-Rep: "Totally get that. Most teams I talk to are using [Competitor], but they find it slows down builds. Is that something you see?"
-Prospect: "Yeah, actually. Builds take 40 minutes."
-Rep: "Wow, 40 minutes. If we could cut that to 5, would that impact your sprint velocity?"`
+  transcripts: ''
 };
 
 const App: React.FC = () => {

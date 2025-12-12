@@ -483,7 +483,10 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Sample Transcripts (Optional)</label>
-              <p className="text-xs text-gray-500 mb-2">Paste real transcripts here. The AI will analyze the style, objections, and flow to mimic a real prospect better.</p>
+              <p className="text-xs text-gray-500 mb-2">
+                  Paste real transcripts here. The AI uses these as a <strong>personality style guide</strong> to analyze tone, vocabulary, and objection patterns. 
+                  It will mimic the style (e.g. jargon, skepticism, sentence length) without repeating content verbatim.
+              </p>
               <textarea
                 className={`${inputClass} font-mono text-xs`}
                 rows={12}

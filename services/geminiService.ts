@@ -87,14 +87,8 @@ export const connectToLiveSession = (config: SimulationConfig, callbacks: {
             systemInstruction,
             responseModalities: [Modality.AUDIO],
             speechConfig: {
-                voiceConfig: { prebuiltVoiceConfig: { voiceName } },
-                // Increase silence timeout to allow for pauses in speech
-                voiceActivityDetection: {
-                    voiceActivityTimeout: {
-                        seconds: 2 // Wait 2 seconds of silence before detecting end of turn
-                    }
-                }
-            } as any,
+                voiceConfig: { prebuiltVoiceConfig: { voiceName } }
+            },
             inputAudioTranscription: {}, 
             outputAudioTranscription: {},
         }
