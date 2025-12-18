@@ -5,7 +5,9 @@ import { SimulationConfig, Message, FeedbackResult } from "../types";
 // Initialize Gemini Client
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
-const SALES_MODEL = 'gemini-2.5-flash';
+// Use latest models for best performance
+const SALES_MODEL = 'gemini-3-flash-preview'; 
+const FEEDBACK_MODEL = 'gemini-3-pro-preview'; // Pro for high-reasoning feedback tasks
 const LIVE_MODEL = 'gemini-2.5-flash-native-audio-preview-09-2025';
 
 /**
@@ -40,15 +42,12 @@ const generateSystemInstruction = (config: SimulationConfig): string => {
     3. If the user mentions their Go-To-Market messaging (${config.product.gtmMessaging}), react according to your "Tone" and "Pain Points".
     4. Be realistic. If the user is vague, ask clarifying questions or express confusion. If they are pushy, get defensive.
     5. Keep responses concise (similar to a real verbal conversation), mostly under 2-3 sentences unless explaining a complex problem.
-    6. REFERENCE STYLE: The user has provided these sample transcripts to mimic the style of typical conversations (use them for tone/vocabulary guidance, not content verbatim):
+    6. REFERENCE STYLE: The user has provided these sample transcripts to mimic the style of typical conversations:
     "${config.transcripts.substring(0, 2000)}" 
     7. CONVERSATION FLOW:
        - **EXTREMELY IMPORTANT**: You must WAIT for the user to initiate the conversation.
        - Do NOT start the conversation yourself. Do NOT say "Hello" or introduce yourself when the session starts.
        - Remain silent until the user speaks or types the first message.
-       - Once the user speaks (e.g. "Hello", "Hi David", "Ring Ring"), respond naturally as if picking up a phone or starting a meeting.
-       - You may confirm your identity if asked (e.g. "Yes, this is ${name}"), but do not robotically state your name and title unless appropriate for the context.
-       - Do NOT repeat your name/title in subsequent turns.
   `;
 };
 
@@ -62,7 +61,7 @@ export const createSimulationChat = (config: SimulationConfig): Chat => {
     model: SALES_MODEL,
     config: {
       systemInstruction,
-      temperature: 0.9, // Higher temperature for more natural/varied conversation
+      temperature: 0.9,
       topK: 40,
     },
   });
@@ -114,7 +113,7 @@ export const sendMessageToAgent = async (chat: Chat, message: string): Promise<s
  */
 export const generateFeedback = async (config: SimulationConfig, messages: Message[]): Promise<FeedbackResult> => {
   const conversationLog = messages
-    .filter(m => m.role !== 'system')
+    .filter(m => m.role !== 'system' && m.text.trim().length > 0)
     .map(m => `${m.role === 'user' ? 'Sales Rep' : 'Prospect'}: ${m.text}`)
     .join('\n');
 
@@ -123,88 +122,60 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
         score: 0,
         scoreRationale: "No conversation detected.",
         strengths: ["N/A"],
-        weaknesses: ["N/A"],
+        weaknesses: ["No conversation took place."],
         coachingTips: "Please engage in a conversation to receive feedback.",
         meddpicAnalysis: undefined
     };
   }
 
   const prompt = `
-    Analyze the following sales roleplay transcript between a Sales Rep (User) and a Prospect (AI).
+    Analyze this sales roleplay transcript between a Sales Rep and a Prospect.
     
     CONTEXT:
     - Product: ${config.product.name}
-    - Intended Value Prop: ${config.product.valueProposition}
-    - ICP Pain Points: ${config.icp.painPoints}
-    
-    EVALUATION GUIDELINES (MEDDPIC FRAMEWORK - EARLY DISCOVERY FOCUS):
-    
-    This is an EARLY STAGE discovery call. The scoring should reflect that we do not expect full deal qualification yet.
-    
-    1. **CRITICAL SUCCESS FACTORS (60-70% of Score)**
-       - **IMPLICATE PAIN (I)**: Did the rep uncover *why* the current situation is unsustainable? Did they validate the prospect's desire to seek an alternative to the current process?
-       - **DECISION CRITERIA (Dc)**: Technical Validation. Did the rep validate the presence of "In Scope" platforms?
-         - **Mandatory Platforms**: Snowflake, Databricks, AWS Redshift, AWS Lake Formation, AWS S3, Azure Synapse, Google BigQuery, Starburst, Trino.
-         - **Secondary**: AWS RDS, Teradata.
-       
-    2. **ASPIRATIONAL / BONUS (Don't penalize if missing)**
-       - **Economic Buyer (E)**: Finding the budget holder is rare in call #1.
-       - **Decision Process (Dp)**: Understanding the full signing process is too early.
-       - **Paper Process (P)**: Legal/Procurement steps are too early.
-       - **Metrics (M)**: Hard ROI is often not yet known.
-       - **Champion (C)**: Testing for a champion is good, but not required.
+    - Value Prop: ${config.product.valueProposition}
     
     TASK:
-    Provide structured feedback. 
-    - For "Aspirational" categories that are missing, set status to "Not Covered" or "N/A" and provide a coaching tip on when to ask later, but DO NOT lower the main Score significantly.
-    - If Pain and Tech Stack are found, the Score should be HIGH (80-90+).
+    Evaluate the Rep using the MEDDPIC framework. 
+    For EVERY category in the MEDDPIC framework, you MUST provide:
+    1. status: Use "Covered", "Partially Covered", or "Not Covered".
+    2. comment: A brief explanation (max 2 sentences) of why that status was given based on the transcript.
+
+    CRITICAL RULES:
+    - Even if a topic was not mentioned at all, you MUST set status to "Not Covered" and comment "Topic was not addressed in this discovery session."
+    - Do NOT omit any categories.
+    - Focus heavily on "Implicate Pain" and "Decision Criteria" (Technical Stack) as this is early discovery.
     
     TRANSCRIPT:
     ${conversationLog}
   `;
 
-  const meddpicItemSchema = {
-    type: Type.OBJECT,
-    properties: {
-        status: { type: Type.STRING },
-        comment: { type: Type.STRING }
-    },
-    required: ["status", "comment"]
-  };
-
   try {
     const response = await ai.models.generateContent({
-      model: SALES_MODEL,
+      model: FEEDBACK_MODEL,
       contents: prompt,
       config: {
+        thinkingConfig: { thinkingBudget: 4000 },
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.OBJECT,
           properties: {
-            score: { type: Type.NUMBER, description: "A score from 0-100 based on effectiveness." },
-            scoreRationale: { type: Type.STRING, description: "A brief, specific explanation (1-2 sentences) of why this score was assigned." },
-            strengths: { 
-              type: Type.ARRAY, 
-              items: { type: Type.STRING },
-              description: "List of 3 things the rep did well."
-            },
-            weaknesses: { 
-              type: Type.ARRAY, 
-              items: { type: Type.STRING },
-              description: "List of 3 things the rep should improve."
-            },
-            coachingTips: { type: Type.STRING, description: "A paragraph of overall coaching advice." },
+            score: { type: Type.NUMBER },
+            scoreRationale: { type: Type.STRING },
+            strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+            weaknesses: { type: Type.ARRAY, items: { type: Type.STRING } },
+            coachingTips: { type: Type.STRING },
             meddpicAnalysis: {
                 type: Type.OBJECT,
                 properties: {
-                    metrics: meddpicItemSchema,
-                    economicBuyer: meddpicItemSchema,
-                    decisionCriteria: meddpicItemSchema,
-                    decisionProcess: meddpicItemSchema,
-                    paperProcess: meddpicItemSchema,
-                    implicatePain: meddpicItemSchema,
-                    champion: meddpicItemSchema,
-                    competition: meddpicItemSchema
+                    metrics: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ["status", "comment"] },
+                    economicBuyer: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ["status", "comment"] },
+                    decisionCriteria: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ["status", "comment"] },
+                    decisionProcess: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ["status", "comment"] },
+                    paperProcess: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ["status", "comment"] },
+                    implicatePain: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ["status", "comment"] },
+                    champion: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ["status", "comment"] },
+                    competition: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ["status", "comment"] }
                 },
                 required: ["metrics", "economicBuyer", "decisionCriteria", "decisionProcess", "paperProcess", "implicatePain", "champion", "competition"]
             }
@@ -215,71 +186,73 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
     });
 
     const text = response.text;
-    if (!text) throw new Error("No feedback generated");
+    if (!text) throw new Error("Empty AI response");
     
     return JSON.parse(text) as FeedbackResult;
   } catch (error) {
-    console.error("Error generating feedback:", error);
-    // Fallback if JSON parsing fails or API errors
+    console.error("Feedback Generation Error:", error);
+    // Fix: Completed the missing FeedbackResult properties in catch block
     return {
       score: 0,
-      scoreRationale: "Could not generate score due to an error.",
-      strengths: ["Feedback generation failed"],
-      weaknesses: ["Please try again"],
-      coachingTips: "An error occurred while generating feedback. Please ensure your API key is valid and try again.",
+      scoreRationale: "Feedback generation failed due to an error.",
+      strengths: [],
+      weaknesses: ["Technical error occurred."],
+      coachingTips: "Check logs for details.",
       meddpicAnalysis: undefined
     };
   }
 };
 
-/* --- AUDIO HELPERS --- */
-
-export function createBlob(data: Float32Array): Blob {
-    const l = data.length;
-    const int16 = new Int16Array(l);
-    for (let i = 0; i < l; i++) {
-      int16[i] = data[i] * 32768;
-    }
-    return {
-      data: encode(new Uint8Array(int16.buffer)),
-      mimeType: 'audio/pcm;rate=16000',
-    };
+/**
+ * Audio decoding and encoding helpers for the Live API as per guidelines.
+ */
+export function decode(base64: string) {
+  const binaryString = atob(base64);
+  const len = binaryString.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+  return bytes;
 }
 
 export function encode(bytes: Uint8Array) {
-    let binary = '';
-    const len = bytes.byteLength;
-    for (let i = 0; i < len; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    return btoa(binary);
-}
-
-export function decode(base64: string) {
-    const binaryString = atob(base64);
-    const len = binaryString.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
-    }
-    return bytes;
+  let binary = '';
+  const len = bytes.byteLength;
+  for (let i = 0; i < len; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
 }
 
 export async function decodeAudioData(
-    data: Uint8Array,
-    ctx: AudioContext,
-    sampleRate: number,
-    numChannels: number,
-  ): Promise<AudioBuffer> {
-    const dataInt16 = new Int16Array(data.buffer);
-    const frameCount = dataInt16.length / numChannels;
-    const buffer = ctx.createBuffer(numChannels, frameCount, sampleRate);
-  
-    for (let channel = 0; channel < numChannels; channel++) {
-      const channelData = buffer.getChannelData(channel);
-      for (let i = 0; i < frameCount; i++) {
-        channelData[i] = dataInt16[i * numChannels + channel] / 32768.0;
-      }
+  data: Uint8Array,
+  ctx: AudioContext,
+  sampleRate: number,
+  numChannels: number,
+): Promise<AudioBuffer> {
+  const dataInt16 = new Int16Array(data.buffer);
+  const frameCount = dataInt16.length / numChannels;
+  const buffer = ctx.createBuffer(numChannels, frameCount, sampleRate);
+
+  for (let channel = 0; channel < numChannels; channel++) {
+    const channelData = buffer.getChannelData(channel);
+    for (let i = 0; i < frameCount; i++) {
+      channelData[i] = dataInt16[i * numChannels + channel] / 32768.0;
     }
-    return buffer;
+  }
+  return buffer;
+}
+
+export function createBlob(data: Float32Array): Blob {
+  const l = data.length;
+  const int16 = new Int16Array(l);
+  for (let i = 0; i < l; i++) {
+    int16[i] = data[i] * 32768;
+  }
+  return {
+    data: encode(new Uint8Array(int16.buffer)),
+    // The supported audio MIME type is 'audio/pcm'.
+    mimeType: 'audio/pcm;rate=16000',
+  };
 }
