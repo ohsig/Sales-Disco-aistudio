@@ -1,33 +1,35 @@
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import SetupForm from './components/SetupForm';
 import ChatInterface from './components/ChatInterface';
 import AnalysisView from './components/AnalysisView';
 import { AppMode, SimulationConfig, Message } from './types';
+import { PRESET_ICPS } from './services/presets';
 
-// Default Demo Data
-const DEFAULT_CONFIG: SimulationConfig = {
-  icp: {
-    name: "Dr. Evelyn Reed",
-    role: "VP of Data Architecture",
-    companyType: "Fortune 100 Pharma",
-    industry: "Pharma",
-    painPoints: "Data too easily accessible or overprovisioned in some cases and other cases, too strict and slow to get access to valuable, sensitive data.",
-    tone: "Direct, skeptical of new tools, technically savvy, well educated in data governance and security",
-    voice: "Kore" // Female voice
-  },
-  product: {
-    name: "Immuta Provision and Governance platform",
-    description: "Enterprise data security and access control platform for cloud data ecosystems.",
-    valueProposition: "Immuta provides enterprise data security and access control that sits as a policy enforcement layer across your data platforms—Snowflake, Databricks, Starburst, and others.",
-    gtmMessaging: "We enable the right users to gain access to the right data and once they have access, they only see what they are authorized to see, down to the row, column, or cell level."
-  },
-  transcripts: ''
+// Immuta Product Details
+const PRODUCT_INFO = {
+  name: "Immuta Provision and Governance platform",
+  description: "Enterprise data security and access control platform for cloud data ecosystems.",
+  valueProposition: "Immuta provides enterprise data security and access control that sits as a policy enforcement layer across your data platforms—Snowflake, Databricks, Starburst, and others.",
+  gtmMessaging: "We enable the right users to gain access to the right data and once they have access, they only see what they are authorized to see, down to the row, column, or cell level."
 };
 
 const App: React.FC = () => {
   const [mode, setMode] = useState<AppMode>(AppMode.SETUP);
-  const [config, setConfig] = useState<SimulationConfig>(DEFAULT_CONFIG);
+  
+  // Pick a random initial ICP from presets
+  const initialConfig = useMemo(() => {
+    const randomIndex = Math.floor(Math.random() * PRESET_ICPS.length);
+    const selectedPreset = PRESET_ICPS[randomIndex];
+    
+    return {
+      icp: selectedPreset.config,
+      product: PRODUCT_INFO,
+      transcripts: ''
+    } as SimulationConfig;
+  }, []);
+
+  const [config, setConfig] = useState<SimulationConfig>(initialConfig);
   const [sessionMessages, setSessionMessages] = useState<Message[]>([]);
 
   const startSimulation = (newConfig: SimulationConfig) => {
