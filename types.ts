@@ -39,6 +39,7 @@ export interface Message {
 export interface MEDDPICStatus {
   status: string;
   comment: string;
+  evidence?: string; // Specific quote from the transcript
 }
 
 export interface MEDDPICAnalysis {

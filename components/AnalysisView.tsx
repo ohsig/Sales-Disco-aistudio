@@ -13,81 +13,78 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart
   const [feedback, setFeedback] = useState<FeedbackResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [showMeddpic, setShowMeddpic] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Filter for flagged messages
-  const flaggedMessages = messages.filter(m => m.flagged);
+  const fetchFeedback = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await generateFeedback(config, messages);
+      setFeedback(result);
+    } catch (e) {
+      setError("Analysis failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchFeedback = async () => {
-      try {
-        const result = await generateFeedback(config, messages);
-        setFeedback(result);
-      } catch (e) {
-        console.error(e);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchFeedback();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-hooks
   }, []);
 
   if (loading) {
     return (
-      <div className="h-full flex flex-col items-center justify-center bg-gray-50">
-        <div className="w-16 h-16 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-6"></div>
-        <h2 className="text-xl font-semibold text-gray-700">Analyzing your pitch...</h2>
-        <p className="text-gray-500 mt-2">Our AI coach is reviewing the transcript against your ICP.</p>
+      <div className="h-full flex flex-col items-center justify-center">
+        <div className="w-16 h-16 border-4 border-white/5 border-t-blue-500 rounded-full animate-spin mb-6 shadow-[0_0_20px_rgba(59,130,246,0.2)]"></div>
+        <h2 className="text-xl font-bold text-white tracking-tight">Processing Analysis</h2>
+        <p className="text-gray-500 mt-2 text-sm uppercase tracking-widest font-bold">Evaluating discovery performance...</p>
       </div>
     );
   }
 
-  if (!feedback) {
+  if (error || !feedback) {
     return (
-      <div className="p-10 text-center">
-        <p className="text-red-500">Failed to load feedback.</p>
-        <button onClick={onRestart} className="mt-4 text-indigo-600 underline">Try Again</button>
+      <div className="p-10 text-center flex flex-col items-center">
+        <p className="text-red-400 mb-6">{error || "Could not generate feedback."}</p>
+        <button onClick={fetchFeedback} className="px-8 py-3 bg-white text-gray-900 font-bold rounded-xl hover:bg-gray-200 transition-all">Retry Analysis</button>
       </div>
     );
   }
+
+  const flaggedMessages = messages.filter(m => m.flagged);
 
   return (
-    <div className="h-full bg-gray-50 overflow-y-auto p-8">
-      <div className="max-w-4xl mx-auto space-y-8">
-        {/* Header Card */}
-        <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100 flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Feedback</h1>
-            <p className="text-gray-500 mt-1">Session with {config.icp.role} at {config.icp.companyType}</p>
+    <div className="h-full overflow-y-auto p-8 scrollbar-hide">
+      <div className="max-w-4xl mx-auto space-y-8 animate-fadeIn">
+        
+        {/* Header Glass Card */}
+        <div className="glass p-10 rounded-3xl flex flex-col md:flex-row items-start md:items-center justify-between border border-white/10 shadow-2xl relative overflow-hidden gap-6">
+          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 to-indigo-600"></div>
+          <div className="shrink-0">
+            <h1 className="text-4xl font-black text-white tracking-tighter mb-2">SESSION ANALYSIS</h1>
+            <p className="text-gray-400 font-medium">{config.icp.role} @ {config.icp.companyType}</p>
           </div>
-          <div className="flex flex-col items-center relative group cursor-help">
-             <div className={`text-5xl font-bold ${
-                 feedback.score >= 80 ? 'text-green-600' : 
-                 feedback.score >= 60 ? 'text-yellow-500' : 'text-red-500'
-             }`}>
-               {feedback.score}
-             </div>
-             <div className="text-sm font-medium text-gray-400 uppercase tracking-wide mt-1">Score</div>
-             
-             {/* Score Tooltip */}
-             <div className="absolute top-full mt-3 right-1/2 translate-x-1/2 w-64 p-3 bg-gray-900 text-white text-xs rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none z-10 text-center leading-relaxed">
-                 <div className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-gray-900 rotate-45"></div>
-                 {feedback.scoreRationale || "Score calculation based on objection handling, discovery depth, and closing strength."}
-             </div>
+          
+          <div className="flex-1 glass-dark p-6 rounded-2xl border border-white/5">
+            <h4 className="text-[10px] font-black text-blue-400 uppercase tracking-[0.2em] mb-2">Executive Summary</h4>
+            <p className="text-gray-300 text-sm leading-relaxed italic">
+              "{feedback.scoreRationale}"
+            </p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {/* Strengths */}
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-green-100">
-            <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
-              <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-              Strengths
+          <div className="glass p-8 rounded-3xl border border-green-500/10">
+            <h3 className="text-xs font-black text-green-400 mb-6 uppercase tracking-widest flex items-center gap-2">
+              <div className="w-1.5 h-1.5 rounded-full bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.8)]"></div>
+              Key Strengths
             </h3>
-            <ul className="space-y-3">
+            <ul className="space-y-4">
               {feedback.strengths.map((s, i) => (
-                <li key={i} className="flex gap-3 text-gray-600 text-sm">
-                  <span className="text-green-500 font-bold">•</span>
+                <li key={i} className="flex gap-4 text-gray-300 text-sm leading-relaxed">
+                  <span className="text-green-500">✔</span>
                   {s}
                 </li>
               ))}
@@ -95,15 +92,15 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart
           </div>
 
           {/* Weaknesses */}
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-red-100">
-            <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
-              <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
-              Areas for Improvement
+          <div className="glass p-8 rounded-3xl border border-red-500/10">
+            <h3 className="text-xs font-black text-red-400 mb-6 uppercase tracking-widest flex items-center gap-2">
+              <div className="w-1.5 h-1.5 rounded-full bg-red-400 shadow-[0_0_8px_rgba(248,113,113,0.8)]"></div>
+              Opportunities
             </h3>
-            <ul className="space-y-3">
+            <ul className="space-y-4">
               {feedback.weaknesses.map((w, i) => (
-                <li key={i} className="flex gap-3 text-gray-600 text-sm">
-                  <span className="text-red-500 font-bold">•</span>
+                <li key={i} className="flex gap-4 text-gray-300 text-sm leading-relaxed">
+                  <span className="text-red-500">!</span>
                   {w}
                 </li>
               ))}
@@ -111,71 +108,77 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart
           </div>
         </div>
 
-        {/* Coaching Tips */}
-        <div className="bg-indigo-50 rounded-2xl p-8 border border-indigo-100">
-          <h3 className="text-lg font-bold text-indigo-900 mb-3">Coach's Corner</h3>
-          <p className="text-indigo-800 leading-relaxed">
-            {feedback.coachingTips}
+        {/* Coaching Corner */}
+        <div className="bg-indigo-600/10 p-10 rounded-3xl border border-indigo-500/20 relative overflow-hidden group">
+          <div className="absolute top-0 right-0 p-8 opacity-5">
+            <svg className="w-32 h-32 text-white" fill="currentColor" viewBox="0 0 20 20"><path d="M10.394 2.08a1 1 0 00-.788 0l-7 3a1 1 0 000 1.84L5.25 8.051a.999.999 0 01.356-.257l4-1.714a1 1 0 11.788 1.838L7.667 9.088l1.94.831a1 1 0 00.787 0l7-3a1 1 0 000-1.838l-7-3zM3.31 9.397L5 10.12v4.102a8.969 8.969 0 00-1.05-.174 1 1 0 01-.89-.89 11.115 11.115 0 01.25-3.762zM9.3 16.573A9.026 9.026 0 007 14.935v-3.957l1.818.78a3 3 0 002.364 0l5.508-2.361a11.026 11.026 0 01.25 3.762 1 1 0 01-.89.89 8.968 8.968 0 00-5.35 2.524 1 1 0 01-1.4 0zM6 18a1 1 0 001-1v-2.065a8.935 8.935 0 00-2 .712V17a1 1 0 001 1z"></path></svg>
+          </div>
+          <h3 className="text-xs font-black text-indigo-400 mb-4 uppercase tracking-[0.3em]">COACH'S CORNER</h3>
+          <p className="text-gray-200 text-lg leading-relaxed font-medium relative z-10 italic">
+            "{feedback.coachingTips}"
           </p>
         </div>
 
-        {/* MEDDPIC Scorecard (Collapsible) */}
+        {/* MEDDPIC Qualification */}
         {feedback.meddpicAnalysis && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden transition-all duration-200">
-             <button 
-                onClick={() => setShowMeddpic(!showMeddpic)}
-                className="w-full flex items-center justify-between p-6 hover:bg-gray-50 transition-colors text-left focus:outline-none"
-             >
-                 <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-                    MEDDPIC Qualification Scorecard
-                 </h3>
-                 <svg 
-                    className={`w-5 h-5 text-gray-500 transform transition-transform duration-200 ${showMeddpic ? 'rotate-180' : ''}`} 
-                    fill="none" 
-                    stroke="currentColor" 
-                    viewBox="0 0 24 24"
-                 >
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-                 </svg>
+          <div className="glass rounded-3xl border border-white/10 overflow-hidden shadow-2xl transition-all">
+             <button onClick={() => setShowMeddpic(!showMeddpic)} className="w-full flex items-center justify-between p-8 hover:bg-white/5 transition-all text-left">
+                 <div className="flex items-center gap-4">
+                    <h3 className="text-lg font-black text-white uppercase tracking-tighter">MEDDPIC QUALIFICATION</h3>
+                    <span className="text-[10px] bg-blue-500/20 text-blue-400 border border-blue-500/30 px-2 py-0.5 rounded uppercase font-black">Detailed Analysis</span>
+                 </div>
+                 <svg className={`w-6 h-6 text-gray-500 transition-transform ${showMeddpic ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M19 9l-7 7-7-7" /></svg>
              </button>
              
              {showMeddpic && (
-                 <div className="px-6 pb-6 pt-0 animate-fadeIn border-t border-gray-100">
-                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-6">
+                 <div className="px-8 pb-10 border-t border-white/5 bg-black/20">
+                     <div className="grid grid-cols-1 gap-6 pt-8">
                          {Object.entries(feedback.meddpicAnalysis).map(([key, rawValue]) => {
                              const value = rawValue as MEDDPICStatus;
                              const s = value.status.toLowerCase();
+                             const isPriority = key === 'implicatePain' || key === 'decisionCriteria';
                              
-                             let badgeColor = 'bg-gray-100 text-gray-800 border-gray-200'; // Default: Grey
-
-                             // Check for negative statuses first to prevent matching 'covered' in 'not covered'
-                             if (s.includes('not covered') || s.includes('missing') || s.includes('n/a') || s === 'no') {
-                                badgeColor = 'bg-gray-100 text-gray-800 border-gray-200';
-                             } else if (s.includes('medium') || s.includes('partial')) {
-                                 badgeColor = 'bg-blue-100 text-blue-800 border-blue-200'; // Blue (Partial)
-                             } else if (s.includes('high') || s.includes('strong') || s.includes('covered') || s.includes('yes') || s.includes('good') || s.includes('identified')) {
-                                 badgeColor = 'bg-green-100 text-green-800 border-green-200'; // Green (Covered)
+                             let statusStyle = 'text-gray-500 border-gray-500/20 bg-gray-500/5';
+                             if (s === 'covered' || s.includes('high') || s.includes('yes')) {
+                                statusStyle = 'text-green-400 border-green-400/20 bg-green-400/5';
+                             } else if (s.includes('partial') || s.includes('medium')) {
+                                statusStyle = 'text-blue-400 border-blue-400/20 bg-blue-400/5';
+                             } else if (s.includes('not covered') || s.includes('missing')) {
+                                statusStyle = 'text-gray-500 border-white/10 bg-white/5';
                              }
-                             
-                             const letterColor = 'bg-blue-100 text-black border-blue-200'; // Letters: Black on Light Blue
-                             
-                             // Format key (e.g., economicBuyer -> Economic Buyer)
-                             const label = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
-                             const letter = label.charAt(0); // M, E, D, etc.
 
+                             const label = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
                              return (
-                                 <div key={key} className="flex gap-3 p-3 border border-gray-100 rounded-lg">
-                                     <div className={`w-10 h-10 flex items-center justify-center rounded-lg font-bold text-xl shrink-0 ${letterColor}`}>
-                                         {letter}
+                                 <div key={key} className={`p-6 glass border rounded-2xl flex flex-col md:flex-row gap-6 ${isPriority ? 'border-blue-500/30 bg-blue-500/5' : 'border-white/5'}`}>
+                                     <div className="flex items-center gap-4 shrink-0 md:w-48">
+                                         <div className={`w-10 h-10 shrink-0 flex items-center justify-center rounded-xl font-black text-lg ${isPriority ? 'bg-blue-600 text-white' : 'bg-blue-600/10 text-blue-400 border border-blue-600/20'}`}>
+                                             {label[0]}
+                                         </div>
+                                         <div className="flex flex-col">
+                                            <span className="font-bold text-gray-200 text-sm leading-tight">{label}</span>
+                                            {isPriority && <span className="text-[9px] text-blue-400 font-black uppercase tracking-widest mt-0.5">Priority Area</span>}
+                                         </div>
                                      </div>
-                                     <div>
-                                         <div className="flex items-center gap-2 mb-1">
-                                             <span className="font-semibold text-gray-900">{label}</span>
-                                             <span className={`text-xs px-2 py-0.5 rounded-full border ${badgeColor}`}>
+                                     
+                                     <div className="flex-1 space-y-3">
+                                         <div className="flex items-center gap-2">
+                                             <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${statusStyle}`}>
                                                  {value.status}
                                              </span>
                                          </div>
-                                         <p className="text-sm text-gray-600 leading-tight">{value.comment}</p>
+                                         <p className="text-sm text-gray-400 leading-relaxed">{value.comment}</p>
+                                         
+                                         {value.evidence && value.evidence !== "N/A" && (
+                                            <div className="bg-black/30 p-4 rounded-xl border border-white/5 mt-2">
+                                                <h5 className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 flex items-center gap-2">
+                                                    <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z"></path></svg>
+                                                    Transcript Evidence
+                                                </h5>
+                                                <p className="text-xs text-blue-300/80 italic leading-relaxed">
+                                                    "{value.evidence}"
+                                                </p>
+                                            </div>
+                                         )}
                                      </div>
                                  </div>
                              );
@@ -186,53 +189,30 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart
           </div>
         )}
 
-        {/* Flagged Moments Section */}
+        {/* Flagged Moments */}
         {flaggedMessages.length > 0 && (
-            <div className="bg-orange-50 rounded-2xl p-8 border border-orange-100 shadow-sm">
-                <h3 className="text-lg font-bold text-orange-900 mb-4 flex items-center gap-2">
-                    <svg className="w-5 h-5 text-orange-600" fill="currentColor" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 22v-7"></path>
-                    </svg>
-                    Flagged Moments for Review
+            <div className="bg-orange-600/5 p-10 rounded-3xl border border-orange-500/20">
+                <h3 className="text-xs font-black text-orange-400 mb-6 uppercase tracking-widest flex items-center gap-2">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 21v-8a2 2 0 0 1 .5-1.5c.5 0 1 .5 1.5.5s1-.5 1.5-.5a2 2 0 0 1 1.5.5c.5 0 1 .5 1.5.5s1-.5 1.5-.5a2 2 0 0 1 1.5.5c.5 0 1 .5 1.5.5s1-.5 1.5-.5a2 2 0 0 1 1.5.5 1.5-.5 1.5.5 1.5 1.5 0 0 1 .5 1.5v6c0 .5-.5 1-1 .5s-1 .5-1.5.5a2 2 0 0 0-1.5-.5c-.5 0-1 .5-1.5.5s-1-.5-1.5-.5a2 2 0 0 0-1.5.5c-.5 0-1 .5-1.5.5s-1-.5-1.5-.5a2 2 0 0 0-1.5.5c-.5 0-1 .5-1.5.5V5"></path></svg>
+                    Flagged For Review
                 </h3>
-                <p className="text-sm text-orange-800 mb-4">You flagged these responses during the session to review later.</p>
                 <div className="space-y-4">
                     {flaggedMessages.map((m, i) => (
-                        <div key={m.id} className="bg-white p-4 rounded-xl border border-orange-200 shadow-sm">
+                        <div key={m.id} className="glass-dark p-5 rounded-2xl border border-orange-500/10">
                             <div className="flex justify-between items-center mb-2">
-                                <span className="text-xs font-bold uppercase text-orange-600 tracking-wider">{config.icp.role} said:</span>
-                                <span className="text-xs text-gray-400">Time: {new Date(m.timestamp).toLocaleTimeString()}</span>
+                                <span className="text-[10px] font-black text-orange-400 uppercase tracking-widest">{config.icp.role}</span>
+                                <span className="text-[10px] text-gray-600 uppercase font-bold">Session Segment {i+1}</span>
                             </div>
-                            <p className="text-gray-800 leading-relaxed italic">"{m.text}"</p>
+                            <p className="text-gray-300 text-sm italic">"{m.text}"</p>
                         </div>
                     ))}
                 </div>
             </div>
         )}
 
-        {/* Transcript Review Accordion (Simplified) */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-           <div className="px-6 py-4 border-b border-gray-100 bg-gray-50">
-             <h3 className="font-semibold text-gray-700">Transcript History</h3>
-           </div>
-           <div className="max-h-60 overflow-y-auto p-4 bg-gray-50 text-sm text-gray-600 space-y-2">
-             {messages.filter(m => m.role !== 'system').map(m => (
-               <div key={m.id}>
-                 <span className={`font-bold ${m.role === 'user' ? 'text-indigo-600' : 'text-gray-800'}`}>
-                   {m.role === 'user' ? 'You' : config.icp.role}:
-                 </span> {m.text}
-               </div>
-             ))}
-           </div>
-        </div>
-
-        <div className="flex justify-center pt-6 pb-12">
-          <button 
-            onClick={onRestart}
-            className="px-8 py-3 bg-gray-900 text-white font-semibold rounded-lg hover:bg-black transition-colors shadow-lg"
-          >
-            Start New Session
+        <div className="flex justify-center pt-10 pb-20">
+          <button onClick={onRestart} className="px-12 py-4 bg-white text-gray-900 font-black uppercase tracking-widest rounded-2xl hover:bg-gray-200 transition-all shadow-[0_0_40px_rgba(255,255,255,0.1)]">
+            Restart Training
           </button>
         </div>
       </div>

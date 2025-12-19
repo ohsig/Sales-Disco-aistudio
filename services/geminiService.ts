@@ -129,22 +129,30 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
   }
 
   const prompt = `
-    Analyze this sales roleplay transcript between a Sales Rep and a Prospect.
+    Analyze this sales discovery roleplay between a Sales Rep and a Prospect.
+    
+    ROLE: You are a Senior Sales VP providing rigorous feedback.
     
     CONTEXT:
     - Product: ${config.product.name}
-    - Value Prop: ${config.product.valueProposition}
+    - Prospect Persona: ${config.icp.name}, ${config.icp.role}
+    - Prospect Pain Points: ${config.icp.painPoints}
     
     TASK:
     Evaluate the Rep using the MEDDPIC framework. 
     For EVERY category in the MEDDPIC framework, you MUST provide:
     1. status: Use "Covered", "Partially Covered", or "Not Covered".
-    2. comment: A brief explanation (max 2 sentences) of why that status was given based on the transcript.
-
+    2. comment: A professional analysis of the rep's approach to this category.
+    3. evidence: A direct quote or paraphrased moment from the transcript that supports your rating.
+    
+    PRIORITY FOCUS (Early Stage Discovery):
+    - **Implicate Pain**: Did the rep uncover the "business impact" of the pain? Did they ask "What happens if you don't solve this?"
+    - **Decision Criteria**: Did the rep understand the technical requirements? (e.g., Snowflake vs Databricks, specific data volumes, governance tools).
+    
     CRITICAL RULES:
-    - Even if a topic was not mentioned at all, you MUST set status to "Not Covered" and comment "Topic was not addressed in this discovery session."
-    - Do NOT omit any categories.
-    - Focus heavily on "Implicate Pain" and "Decision Criteria" (Technical Stack) as this is early discovery.
+    - Be specific. General feedback is useless.
+    - Focus heavily on Discovery hygiene.
+    - If a category was missed, status is "Not Covered" and evidence is "N/A".
     
     TRANSCRIPT:
     ${conversationLog}
@@ -155,7 +163,7 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
       model: FEEDBACK_MODEL,
       contents: prompt,
       config: {
-        thinkingConfig: { thinkingBudget: 4000 },
+        thinkingConfig: { thinkingBudget: 8000 },
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.OBJECT,
@@ -168,14 +176,14 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
             meddpicAnalysis: {
                 type: Type.OBJECT,
                 properties: {
-                    metrics: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ["status", "comment"] },
-                    economicBuyer: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ["status", "comment"] },
-                    decisionCriteria: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ["status", "comment"] },
-                    decisionProcess: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ["status", "comment"] },
-                    paperProcess: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ["status", "comment"] },
-                    implicatePain: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ["status", "comment"] },
-                    champion: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ["status", "comment"] },
-                    competition: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ["status", "comment"] }
+                    metrics: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING }, evidence: { type: Type.STRING } }, required: ["status", "comment", "evidence"] },
+                    economicBuyer: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING }, evidence: { type: Type.STRING } }, required: ["status", "comment", "evidence"] },
+                    decisionCriteria: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING }, evidence: { type: Type.STRING } }, required: ["status", "comment", "evidence"] },
+                    decisionProcess: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING }, evidence: { type: Type.STRING } }, required: ["status", "comment", "evidence"] },
+                    paperProcess: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING }, evidence: { type: Type.STRING } }, required: ["status", "comment", "evidence"] },
+                    implicatePain: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING }, evidence: { type: Type.STRING } }, required: ["status", "comment", "evidence"] },
+                    champion: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING }, evidence: { type: Type.STRING } }, required: ["status", "comment", "evidence"] },
+                    competition: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, comment: { type: Type.STRING }, evidence: { type: Type.STRING } }, required: ["status", "comment", "evidence"] }
                 },
                 required: ["metrics", "economicBuyer", "decisionCriteria", "decisionProcess", "paperProcess", "implicatePain", "champion", "competition"]
             }
@@ -191,7 +199,6 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
     return JSON.parse(text) as FeedbackResult;
   } catch (error) {
     console.error("Feedback Generation Error:", error);
-    // Fix: Completed the missing FeedbackResult properties in catch block
     return {
       score: 0,
       scoreRationale: "Feedback generation failed due to an error.",
