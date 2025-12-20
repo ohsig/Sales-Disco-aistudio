@@ -143,9 +143,15 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
       {/* Decorative background element */}
       <div className="absolute top-0 right-0 w-64 h-64 bg-blue-600/10 blur-[100px] pointer-events-none"></div>
 
-      <div className="mb-8 text-center relative z-10">
-        <h1 className="text-3xl font-bold text-white mb-2">Configure Simulation</h1>
-        <p className="text-gray-400">Define your prospect and product context</p>
+      <div className="mb-8 text-center relative z-10 max-w-2xl mx-auto">
+        <h1 className="text-3xl font-black text-white mb-4 uppercase tracking-tight">Configure Simulation</h1>
+        <p className="text-gray-400 text-sm leading-relaxed">
+          Immuta DiscoLab is an AI-powered discovery environment designed to help you master high-stakes sales conversations. 
+          Roleplay against realistic personas facing complex data challenges like 'Group Sprawl' and 'Compliance Friction.' 
+          <span className="block mt-2 text-blue-400 font-bold">
+            Your goal: Uncover their specific business pain and secure a commitment for a follow-up meeting with their technical stakeholders (Architects, Security, or Governance owners).
+          </span>
+        </p>
       </div>
 
       {/* Profiles Toolbar - Added mb-12 for extra vertical space */}
