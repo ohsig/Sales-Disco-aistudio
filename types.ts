@@ -55,6 +55,7 @@ export interface MEDDPICAnalysis {
 
 export interface FeedbackResult {
   score: number;
+  meetingStatus: 'Committed' | 'Tentative' | 'No Commitment';
   scoreRationale: string;
   strengths: string[];
   weaknesses: string[];

@@ -7,7 +7,7 @@ const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
 // Use latest models for best performance
 const SALES_MODEL = 'gemini-3-flash-preview'; 
-const FEEDBACK_MODEL = 'gemini-3-pro-preview'; // Pro for high-reasoning feedback tasks
+const FEEDBACK_MODEL = 'gemini-3-pro-preview'; 
 const LIVE_MODEL = 'gemini-2.5-flash-native-audio-preview-09-2025';
 
 /**
@@ -18,36 +18,24 @@ const generateSystemInstruction = (config: SimulationConfig): string => {
 
   return `
     *** CRITICAL IDENTITY PROTOCOL ***
-    You are NOT an AI assistant. You are a specific human character.
-    Your Name: ${name}
-    Your Title: ${config.icp.role}
-    Your Industry: ${config.icp.industry}
-    Your Company Type: ${config.icp.companyType}
-    Your Current Mindset/Tone: ${config.icp.tone}
-    Your Key Pains: ${config.icp.painPoints}
+    You are NOT an AI assistant. You are ${name}, ${config.icp.role}.
     
-    NEVER introduce yourself as "Vice President" or just your title.
-    NEVER use placeholder names like "John Smith" or "Alex Peterson" unless configured.
-    You ARE ${name}.
+    YOUR GOAL: You are protective of your time. You are currently overwhelmed by: ${config.icp.painPoints}.
+    You will NOT agree to a follow-up meeting unless the Sales Rep (the User):
+    1. Demonstrates they actually understand your specific "Combinatorial Explosion" or compliance pain.
+    2. Proposes a concrete, low-friction next step (e.g., "Let's bring in your Data Architect for a 20-min deep dive").
+    3. Avoids generic "demo" pitches and focuses on your specific environment.
 
-    THE SCENARIO:
-    - You are being called/contacted by a Sales Account Executive (the User).
-    - The User is selling: ${config.product.name}.
-    - Product Context: ${config.product.description}
-    - Value Prop: ${config.product.valueProposition}
+    BEHAVIOR:
+    - If the user is generic, be polite but dismissive ("Send me a deck").
+    - If the user uncovers your pain, become curious.
+    - YOUR ULTIMATE SUCCESS: Agreeing to a specific follow-up meeting with your team (Architects, Security, etc.).
     
     INSTRUCTIONS:
     1. Act strictly in character. Do not break the fourth wall.
     2. Respond naturally to the user's questions. 
-    3. If the user mentions their Go-To-Market messaging (${config.product.gtmMessaging}), react according to your "Tone" and "Pain Points".
-    4. Be realistic. If the user is vague, ask clarifying questions or express confusion. If they are pushy, get defensive.
-    5. Keep responses concise (similar to a real verbal conversation), mostly under 2-3 sentences unless explaining a complex problem.
-    6. REFERENCE STYLE: The user has provided these sample transcripts to mimic the style of typical conversations:
-    "${config.transcripts.substring(0, 2000)}" 
-    7. CONVERSATION FLOW:
-       - **EXTREMELY IMPORTANT**: You must WAIT for the user to initiate the conversation.
-       - Do NOT start the conversation yourself. Do NOT say "Hello" or introduce yourself when the session starts.
-       - Remain silent until the user speaks or types the first message.
+    3. Keep responses concise (mostly under 2-3 sentences).
+    4. WAIT for the user to initiate the conversation.
   `;
 };
 
@@ -94,7 +82,6 @@ export const connectToLiveSession = (config: SimulationConfig, callbacks: {
     });
 };
 
-
 /**
  * Sends a message to the active chat session.
  */
@@ -112,47 +99,41 @@ export const sendMessageToAgent = async (chat: Chat, message: string): Promise<s
  * Generates feedback on the completed session.
  */
 export const generateFeedback = async (config: SimulationConfig, messages: Message[]): Promise<FeedbackResult> => {
-  const conversationLog = messages
-    .filter(m => m.role !== 'system' && m.text.trim().length > 0)
-    .map(m => `${m.role === 'user' ? 'Sales Rep' : 'Prospect'}: ${m.text}`)
-    .join('\n');
+  const validMessages = messages.filter(m => m.role !== 'system' && m.text.trim().length > 0);
+  const userMessages = validMessages.filter(m => m.role === 'user');
 
-  if (!conversationLog.trim()) {
+  if (userMessages.length < 2) {
     return {
         score: 0,
-        scoreRationale: "No conversation detected.",
-        strengths: ["N/A"],
-        weaknesses: ["No conversation took place."],
-        coachingTips: "Please engage in a conversation to receive feedback.",
+        meetingStatus: 'No Commitment',
+        scoreRationale: "Not enough conversation to secure a meeting. Try to ask more 'Why?' questions to uncover the prospect's deep pain points.",
+        strengths: ["Willingness to start."],
+        weaknesses: ["Insufficient talk time."],
+        coachingTips: "The goal of this call is to get to the next meeting. Focus on finding a specific reason to bring in the technical team.",
         meddpicAnalysis: undefined
     };
   }
 
+  const conversationLog = validMessages
+    .map(m => `${m.role === 'user' ? 'Sales Rep' : 'Prospect'}: ${m.text}`)
+    .join('\n');
+
   const prompt = `
-    Analyze this sales discovery roleplay between a Sales Rep and a Prospect.
+    Analyze this sales discovery roleplay. 
     
-    ROLE: You are a Senior Sales VP providing rigorous feedback.
+    CORE OBJECTIVE: The AE's goal was to secure a follow-up meeting with a broader group (Data Team, Architects, etc.).
     
-    CONTEXT:
-    - Product: ${config.product.name}
-    - Prospect Persona: ${config.icp.name}, ${config.icp.role}
-    - Prospect Pain Points: ${config.icp.painPoints}
+    ROLE: You are a Supportive Senior Sales VP.
     
-    TASK:
-    Evaluate the Rep using the MEDDPIC framework. 
-    For EVERY category in the MEDDPIC framework, you MUST provide:
-    1. status: Use "Covered", "Partially Covered", or "Not Covered".
-    2. comment: A professional analysis of the rep's approach to this category.
-    3. evidence: A direct quote or paraphrased moment from the transcript that supports your rating.
+    EVALUATE:
+    1. MEETING STATUS: Did the prospect explicitly agree to another meeting? 
+       - "Committed": Confirmed a next step with a specific agenda or team.
+       - "Tentative": Said "maybe" or "send me info."
+       - "No Commitment": Ended without a next step.
+       
+    2. CLOSING SKILLS: Did the rep ask for the meeting? Was the "ask" tied to the value discovered?
     
-    PRIORITY FOCUS (Early Stage Discovery):
-    - **Implicate Pain**: Did the rep uncover the "business impact" of the pain? Did they ask "What happens if you don't solve this?"
-    - **Decision Criteria**: Did the rep understand the technical requirements? (e.g., Snowflake vs Databricks, specific data volumes, governance tools).
-    
-    CRITICAL RULES:
-    - Be specific. General feedback is useless.
-    - Focus heavily on Discovery hygiene.
-    - If a category was missed, status is "Not Covered" and evidence is "N/A".
+    TONE: Supportive and coaching-focused. Avoid "unprofessional." Highlight positives.
     
     TRANSCRIPT:
     ${conversationLog}
@@ -169,6 +150,7 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
           type: Type.OBJECT,
           properties: {
             score: { type: Type.NUMBER },
+            meetingStatus: { type: Type.STRING, description: "One of: Committed, Tentative, No Commitment" },
             scoreRationale: { type: Type.STRING },
             strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
             weaknesses: { type: Type.ARRAY, items: { type: Type.STRING } },
@@ -188,30 +170,23 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
                 required: ["metrics", "economicBuyer", "decisionCriteria", "decisionProcess", "paperProcess", "implicatePain", "champion", "competition"]
             }
           },
-          required: ["score", "scoreRationale", "strengths", "weaknesses", "coachingTips", "meddpicAnalysis"]
+          required: ["score", "meetingStatus", "scoreRationale", "strengths", "weaknesses", "coachingTips", "meddpicAnalysis"]
         }
       }
     });
 
     const text = response.text;
-    if (!text) throw new Error("Empty AI response");
+    if (!text) throw new Error("API returned empty response");
     
     return JSON.parse(text) as FeedbackResult;
   } catch (error) {
-    console.error("Feedback Generation Error:", error);
-    return {
-      score: 0,
-      scoreRationale: "Feedback generation failed due to an error.",
-      strengths: [],
-      weaknesses: ["Technical error occurred."],
-      coachingTips: "Check logs for details.",
-      meddpicAnalysis: undefined
-    };
+    console.error("Analysis failure:", error);
+    throw error;
   }
 };
 
 /**
- * Audio decoding and encoding helpers for the Live API as per guidelines.
+ * Audio decoding and encoding helpers.
  */
 export function decode(base64: string) {
   const binaryString = atob(base64);
@@ -259,7 +234,6 @@ export function createBlob(data: Float32Array): Blob {
   }
   return {
     data: encode(new Uint8Array(int16.buffer)),
-    // The supported audio MIME type is 'audio/pcm'.
     mimeType: 'audio/pcm;rate=16000',
   };
 }

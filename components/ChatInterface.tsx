@@ -195,14 +195,22 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
         </div>
       )}
 
-      <div className="bg-white/5 backdrop-blur-lg border-b border-white/10 px-6 py-4 flex justify-between items-center z-10">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-blue-600/20 border border-blue-500/30 flex items-center justify-center">
-            <span className="text-blue-400 font-bold">{(config.icp.name || "P")[0]}</span>
+      {/* Enhanced Session Header */}
+      <div className="bg-white/5 backdrop-blur-lg border-b border-white/10 px-6 py-5 flex justify-between items-center z-10">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 shadow-lg flex items-center justify-center shrink-0 border border-white/20">
+            <span className="text-white font-black text-xl">{(config.icp.name || "P")[0]}</span>
           </div>
-          <div>
-            <h2 className="text-md font-bold text-white">{config.icp.name || config.icp.role}</h2>
-            <p className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">{config.icp.role}</p>
+          <div className="flex flex-col">
+            <div className="flex items-center gap-2">
+              <h2 className="text-lg font-black text-white leading-tight tracking-tight">{config.icp.name}</h2>
+              <span className="text-[10px] bg-blue-500/20 text-blue-300 border border-blue-500/30 px-2 py-0.5 rounded uppercase font-black">Prospect</span>
+            </div>
+            <div className="flex items-center gap-2 mt-0.5">
+              <p className="text-xs text-gray-300 font-bold">{config.icp.role}</p>
+              <span className="text-gray-600">•</span>
+              <p className="text-xs text-gray-400 font-medium">{config.icp.companyType}</p>
+            </div>
           </div>
         </div>
         <div className="flex items-center gap-4">
