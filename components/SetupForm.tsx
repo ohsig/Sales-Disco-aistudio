@@ -145,9 +145,9 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
 
       <div className="mb-8 text-center relative z-10 max-w-2xl mx-auto">
         <h1 className="text-3xl font-black text-white mb-4 uppercase tracking-tight">Configure Simulation</h1>
-        <p className="text-gray-400 text-sm leading-relaxed">
+        <p className="text-gray-400 text-lg leading-relaxed">
           Immuta DiscoLab is an AI-powered discovery environment designed to help you with your talk track and qualification of opportunities.
-          <span className="block mt-2 text-blue-400">
+          <span className="block mt-3 text-blue-400">
             <span className="font-bold underline">Your goal:</span> Uncover their specific business pain, validate platforms and secure a commitment for a follow-up meeting, ideally bringing additional stakeholders.
           </span>
         </p>
