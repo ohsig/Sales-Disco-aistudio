@@ -13,6 +13,7 @@ export interface ICPConfig {
   painPoints: string;
   tone: string; // e.g., "Skeptical", "Busy", "Curious"
   voice: string; // 'Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr'
+  accent?: string; // e.g., "Indian", "British", "New York"
 }
 
 export interface ProductConfig {

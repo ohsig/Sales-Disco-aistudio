@@ -16,6 +16,19 @@ interface SavedProfile {
 
 const STORAGE_KEY = 'IMMUTA_DISCOLAB_PROFILES';
 
+const ACCENT_OPTIONS = [
+  "Standard / Neutral",
+  "Indian",
+  "British (RP)",
+  "American (New York)",
+  "American (Southern)",
+  "American (Texas)",
+  "Australian",
+  "French Canadian",
+  "German",
+  "Spanish"
+];
+
 const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation }) => {
   const [config, setConfig] = useState<SimulationConfig>(initialConfig);
   const [activeTab, setActiveTab] = useState<'icp' | 'product' | 'context'>('icp');
@@ -93,11 +106,14 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
 
   const stopAudioTest = () => {
     if (audioContextRef.current) {
-        audioContextRef.current.close();
+        if (audioContextRef.current.state !== 'closed') {
+          audioContextRef.current.close().catch(() => {});
+        }
         audioContextRef.current = null;
     }
     if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = 0;
     }
     setIsTestingAudio(false);
     setMicVolume(0);
@@ -105,6 +121,7 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
 
   const startAudioTest = async () => {
       try {
+          stopAudioTest(); // Ensure previous context is cleared
           const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
           audioContextRef.current = ctx;
           const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -115,6 +132,7 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
           const bufferLength = analyser.frequencyBinCount;
           const dataArray = new Uint8Array(bufferLength);
           const updateVolume = () => {
+              if (!audioContextRef.current || audioContextRef.current.state === 'closed') return;
               analyser.getByteFrequencyData(dataArray);
               let sum = 0;
               for(let i = 0; i < bufferLength; i++) sum += dataArray[i];
@@ -132,7 +150,8 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
           osc.start();
           osc.stop(ctx.currentTime + 0.1);
       } catch (err) {
-          alert("Microphone access denied.");
+          console.error("Audio test failed", err);
+          alert("Microphone access denied or audio system unavailable.");
       }
   };
 
@@ -152,51 +171,6 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
           </span>
         </p>
       </div>
-
-      {/* 
-        TODO: Review Profiles Toolbar before rolling out to production for broader usage.
-        The capability is preserved in the code logic (handleLoadProfile, handleSaveProfile).
-      */}
-      {/* 
-      <div className="flex flex-col sm:flex-row justify-between items-center bg-white/5 p-4 rounded-xl border border-white/5 mb-12 gap-4 relative z-10">
-        <div className="flex items-center gap-3 w-full sm:w-auto">
-            <label className="text-sm font-semibold text-gray-300 whitespace-nowrap">Load Configuration:</label>
-            <select 
-                className="w-full sm:w-64 bg-gray-900/60 border border-white/10 text-white text-sm rounded-lg focus:ring-blue-500 focus:border-transparent p-2 outline-none"
-                onChange={(e) => handleLoadProfile(Number(e.target.value))}
-                value=""
-            >
-                <option value="" disabled className="bg-gray-900">Select a saved profile...</option>
-                {savedProfiles.map((p, i) => (
-                    <option key={i} value={i} className="bg-gray-900">{p.name}</option>
-                ))}
-                {savedProfiles.length === 0 && <option disabled className="bg-gray-900">No saved profiles</option>}
-            </select>
-        </div>
-        
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-            {isSaveMode ? (
-                <div className="flex items-center gap-2 animate-fadeIn">
-                    <input 
-                        type="text" 
-                        value={profileName}
-                        onChange={(e) => setProfileName(e.target.value)}
-                        placeholder="Profile Name"
-                        className="text-sm bg-gray-900 border border-white/10 rounded-lg p-2 w-40 outline-none text-white focus:ring-1 focus:ring-blue-500"
-                        autoFocus
-                    />
-                    <button onClick={handleSaveProfile} disabled={!profileName.trim()} className="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50 transition-colors">Save</button>
-                    <button onClick={() => setIsSaveMode(false)} className="text-gray-400 hover:text-white text-sm px-2">Cancel</button>
-                </div>
-            ) : (
-                <button onClick={() => setIsSaveMode(true)} className="flex items-center gap-2 text-white/70 hover:text-white text-sm font-medium px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 transition-all border border-white/5">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path></svg>
-                    Save Config
-                </button>
-            )}
-        </div>
-      </div>
-      */}
 
       {/* Tabs */}
       <div className="flex space-x-1 p-1 bg-white/5 rounded-xl mb-8 relative z-10">
@@ -227,7 +201,9 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
                     >
                         <option value="" disabled className="bg-gray-900">Select an ICP profile...</option>
                         {PRESET_ICPS.map((preset, index) => (
-                            <option key={index} value={index} className="bg-gray-900">{preset.name}</option>
+                            <option key={index} value={index} className="bg-gray-900">
+                                {preset.config.name} - {preset.config.role} - {preset.config.companyType}
+                            </option>
                         ))}
                     </select>
                 </div>
@@ -245,6 +221,7 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
                     <option value="Charon" className="bg-gray-900 text-white">Charon (Deep)</option>
                     <option value="Kore" className="bg-gray-900 text-white">Kore (Female)</option>
                     <option value="Zephyr" className="bg-gray-900 text-white">Zephyr (Bright)</option>
+                    <option value="Fenrir" className="bg-gray-900 text-white">Fenrir (Strong)</option>
                 </select>
               </div>
             </div>
@@ -255,9 +232,22 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
                 <input type="text" className={inputClass} value={config.icp.role} onChange={(e) => handleICPChange('role', e.target.value)} placeholder="VP of Engineering" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-widest">Company Type</label>
-                <input type="text" className={inputClass} value={config.icp.companyType} onChange={(e) => handleICPChange('companyType', e.target.value)} placeholder="Fortune 500 Bank" />
+                <label className="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-widest">Accent / Dialect</label>
+                <select 
+                    className={inputClass} 
+                    value={config.icp.accent || 'Standard / Neutral'} 
+                    onChange={(e) => handleICPChange('accent', e.target.value)}
+                >
+                    {ACCENT_OPTIONS.map(opt => (
+                        <option key={opt} value={opt} className="bg-gray-900 text-white">{opt}</option>
+                    ))}
+                </select>
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-widest">Company Type</label>
+              <input type="text" className={inputClass} value={config.icp.companyType} onChange={(e) => handleICPChange('companyType', e.target.value)} placeholder="Fortune 500 Bank" />
             </div>
             
             <div>

@@ -12,6 +12,7 @@ export const PRESET_ICPS: PresetICP[] = [
         config: {
             name: "David Martinez",
             voice: "Charon",
+            accent: "Standard / Neutral",
             role: "Director of Analytics & Business Intelligence",
             companyType: "Fortune 500 Pharmaceutical Company",
             industry: "Pharma / Life Sciences",
@@ -22,11 +23,12 @@ export const PRESET_ICPS: PresetICP[] = [
     {
         name: "Director of Data Gov - F100 Bank",
         config: {
-            name: "Sarah Chen",
+            name: "Priya Iyer",
             voice: "Kore",
             role: "Director of Data Governance & Analytics",
             companyType: "Fortune 100 Financial Services Bank",
             industry: "Financial Services / Banking",
+            accent: "Indian",
             painPoints: "Managing 480+ Entra ID groups and SailPoint entitlements is unsustainable. Facing critical PCI DSS and OCC audit findings. Provisioning delays of 3-4 weeks. Cannot efficiently demonstrate least-privilege access or track 'who accessed what' for auditors.",
             tone: "Risk-averse, data-driven, and deliberate. Focused on ROI, audit readiness, and minimizing operational overhead. Professional and formal. Concerns about SailPoint integration complexity."
         }
@@ -36,6 +38,7 @@ export const PRESET_ICPS: PresetICP[] = [
         config: {
             name: "Marcus Weber",
             voice: "Puck",
+            accent: "German",
             role: "VP of Enterprise Data",
             companyType: "Global Automotive OEM",
             industry: "Automotive / IoT",
@@ -47,7 +50,8 @@ export const PRESET_ICPS: PresetICP[] = [
         name: "CISO - Defense Contractor",
         config: {
             name: "Col. Robert Vance",
-            voice: "Charon",
+            voice: "Fenrir",
+            accent: "Standard / Neutral",
             role: "Chief Information Security Officer",
             companyType: "Tier 1 Defense Contractor",
             industry: "Defense / Aerospace",
@@ -60,6 +64,7 @@ export const PRESET_ICPS: PresetICP[] = [
         config: {
             name: "Alex Rivera",
             voice: "Zephyr",
+            accent: "American (Texas)",
             role: "VP of Data Platform",
             companyType: "High-Growth FinTech Unicorn",
             industry: "Financial Technology / Payments",
@@ -70,11 +75,12 @@ export const PRESET_ICPS: PresetICP[] = [
     {
         name: "Director of Data Engineering - Retail",
         config: {
-            name: "Jennifer Low",
+            name: "Ananya Sharma",
             voice: "Kore",
             role: "Director of Data Engineering",
             companyType: "Fortune 500 Global Retailer",
             industry: "Retail / E-commerce",
+            accent: "Indian",
             painPoints: "PCI DSS 4.0 compliance for payment data is a nightmare. Holiday season requires onboarding hundreds of seasonal workers in days. Multi-cloud (AWS/GCP) inconsistency. Marketing teams need customer insights without seeing full credit card numbers.",
             tone: "Pragmatic, high-pressure, and seasonal. Focused on omnichannel customer 360 views. Wants solutions that 'just work' for holiday peaks and simplify quarterly PCI assessments."
         }
@@ -84,6 +90,7 @@ export const PRESET_ICPS: PresetICP[] = [
         config: {
             name: "Dr. Linda Gray",
             voice: "Kore",
+            accent: "Standard / Neutral",
             role: "Director of Data Governance",
             companyType: "R1 Research University",
             industry: "Higher Education / Research",
@@ -99,6 +106,7 @@ export const PRESET_ICPS: PresetICP[] = [
             role: "VP of Data Science",
             companyType: "Global Media & Streaming Service",
             industry: "Media / Entertainment",
+            accent: "Indian",
             painPoints: "COPPA (children's data) isolation is high-risk. Content licensing territorial restrictions (US vs Global) are complex to enforce. Experimentation velocity is slowed by 2-week access requests. ML models commingling sensitive data types.",
             tone: "Data-driven, high-velocity, and experimentation-focused. Values 'Model Lineage' and rapid iteration. Needs governance that enables speed, not blocks it. Worried about FTC enforcement on kids' privacy."
         }
@@ -108,6 +116,7 @@ export const PRESET_ICPS: PresetICP[] = [
         config: {
             name: "Brenda Thompson",
             voice: "Zephyr",
+            accent: "Standard / Neutral",
             role: "Chief Data Officer",
             companyType: "Consolidated State IT / Gov Agency",
             industry: "State Government",
@@ -120,6 +129,7 @@ export const PRESET_ICPS: PresetICP[] = [
         config: {
             name: "Gary Chen",
             voice: "Charon",
+            accent: "Standard / Neutral",
             role: "Director of Enterprise Data",
             companyType: "Major Telecommunications Provider",
             industry: "Telecommunications",
@@ -132,6 +142,7 @@ export const PRESET_ICPS: PresetICP[] = [
         config: {
             name: "Emily Thorne",
             voice: "Kore",
+            accent: "Standard / Neutral",
             role: "VP of Data & Analytics",
             companyType: "Fortune 500 P&C Insurance",
             industry: "Insurance",
@@ -144,6 +155,7 @@ export const PRESET_ICPS: PresetICP[] = [
         config: {
             name: "Dr. Thomas Miller",
             voice: "Charon",
+            accent: "Standard / Neutral",
             role: "Chief Data Officer",
             companyType: "Regional Multi-Hospital Healthcare System",
             industry: "Healthcare",

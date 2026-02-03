@@ -59,12 +59,19 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
     setConnectionError(null);
     try {
         const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+        
+        // Safety: ensure any previous context is cleaned up
+        disconnectVoice();
+
         inputAudioContextRef.current = new AudioContextClass({ sampleRate: 16000 });
         outputAudioContextRef.current = new AudioContextClass({ sampleRate: 24000 });
+        
         await outputAudioContextRef.current.resume();
         await inputAudioContextRef.current.resume();
+        
         const inputCtx = inputAudioContextRef.current;
         const outputCtx = outputAudioContextRef.current;
+        
         sessionPromiseRef.current = connectToLiveSession(config, {
             onopen: async () => {
                 setVoiceStatus('connected');
@@ -73,6 +80,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                     const source = inputCtx.createMediaStreamSource(stream);
                     const scriptProcessor = inputCtx.createScriptProcessor(4096, 1, 1);
                     scriptProcessor.onaudioprocess = (e) => {
+                        if (!inputAudioContextRef.current || inputAudioContextRef.current.state === 'closed') return;
+                        
                         const inputData = e.inputBuffer.getChannelData(0);
                         let sum = 0;
                         for(let i = 0; i < inputData.length; i++) sum += inputData[i] * inputData[i];
@@ -91,7 +100,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
             },
             onmessage: async (msg: LiveServerMessage) => {
                 const base64Audio = msg.serverContent?.modelTurn?.parts?.[0]?.inlineData?.data;
-                if (base64Audio && outputCtx) {
+                if (base64Audio && outputAudioContextRef.current && outputAudioContextRef.current.state !== 'closed') {
+                    const outputCtx = outputAudioContextRef.current;
                     nextStartTimeRef.current = Math.max(nextStartTimeRef.current, outputCtx.currentTime);
                     const audioBuffer = await decodeAudioData(decode(base64Audio), outputCtx, 24000, 1);
                     const source = outputCtx.createBufferSource();
@@ -116,7 +126,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                 }
                 if (msg.serverContent?.turnComplete) commitTranscripts();
                 if (msg.serverContent?.interrupted) {
-                    sourcesRef.current.forEach(source => source.stop());
+                    sourcesRef.current.forEach(source => {
+                      try { source.stop(); } catch(e) {}
+                    });
                     sourcesRef.current.clear();
                     setIsAgentSpeaking(false);
                     nextStartTimeRef.current = 0;
@@ -125,7 +137,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
             onclose: () => setVoiceStatus('disconnected'),
             onerror: () => setVoiceStatus('error')
         });
-    } catch (err) { disconnectVoice(); }
+    } catch (err) { 
+        console.error("Voice start failed", err);
+        disconnectVoice(); 
+    }
   };
 
   const commitTranscripts = () => {
@@ -140,12 +155,37 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
   };
 
   const disconnectVoice = () => {
-      sessionPromiseRef.current?.then(session => session?.close()).catch(() => {});
-      sessionPromiseRef.current = null;
-      inputAudioContextRef.current?.close();
-      outputAudioContextRef.current?.close();
-      setIsVoiceMode(false); setVoiceStatus('disconnected');
-      setIsUserSpeaking(false); setIsAgentSpeaking(false);
+      if (sessionPromiseRef.current) {
+        sessionPromiseRef.current.then(session => {
+          try { session?.close(); } catch(e) {}
+        }).catch(() => {});
+        sessionPromiseRef.current = null;
+      }
+
+      if (inputAudioContextRef.current) {
+        if (inputAudioContextRef.current.state !== 'closed') {
+          inputAudioContextRef.current.close().catch(() => {});
+        }
+        inputAudioContextRef.current = null;
+      }
+
+      if (outputAudioContextRef.current) {
+        if (outputAudioContextRef.current.state !== 'closed') {
+          outputAudioContextRef.current.close().catch(() => {});
+        }
+        outputAudioContextRef.current = null;
+      }
+
+      sourcesRef.current.forEach(source => {
+        try { source.stop(); } catch(e) {}
+      });
+      sourcesRef.current.clear();
+
+      setIsVoiceMode(false); 
+      setVoiceStatus('disconnected');
+      setIsUserSpeaking(false); 
+      setIsAgentSpeaking(false);
+      nextStartTimeRef.current = 0;
   };
 
   const handleSend = async () => {
