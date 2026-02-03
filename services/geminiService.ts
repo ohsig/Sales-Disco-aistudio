@@ -11,6 +11,43 @@ const FEEDBACK_MODEL = 'gemini-3-pro-preview';
 const LIVE_MODEL = 'gemini-2.5-flash-native-audio-preview-12-2025';
 
 /**
+ * Generates a randomized starting behavior to prevent every call from having a 10-min hard stop.
+ */
+const getRandomBehavior = (): string => {
+  const roll = Math.random();
+  
+  if (roll < 0.30) {
+    const mins = [5, 10, 15][Math.floor(Math.random() * 3)];
+    return `Initially: Be polite but very hurried. You have a hard stop in exactly ${mins} minutes for a high-priority leadership update. You need the rep to move fast.`;
+  } else if (roll < 0.60) {
+    return `Initially: You are in the middle of a massive cloud migration 'firefight'. You are distracted, checking emails while talking, and have zero patience for rapport building or small talk. Tell them to "get to the point."`;
+  } else if (roll < 0.80) {
+    return `Initially: You are in 'evaluation mode'. You actually have time to talk, but you are highly skeptical of sales fluff. You are looking for any sign that the rep hasn't done their homework so you can end the call early.`;
+  } else {
+    return `Initially: You are professional and neutral. You have no immediate time pressure, but your willingness to stay on the line depends entirely on the rep demonstrating relevance to your specific environment within the first 2 minutes.`;
+  }
+};
+
+/**
+ * Returns a varied set of "Pain Terms" to avoid over-indexing on "Combinatorial Explosion"
+ */
+const getPainDescriptor = (): string => {
+  const terms = [
+    "AD group mess",
+    "role sprawl that's getting out of hand",
+    "the nightmare of managing hundreds of permissions",
+    "massive provisioning bottlenecks",
+    "a permissions jungle that no one understands",
+    "being buried in manual access requests",
+    "the risk of over-provisioned users having too much data access",
+    "audit preparation hell because of group complexity",
+    "new hires taking weeks to get access",
+    "constant friction between security requirements and analyst speed"
+  ];
+  return terms[Math.floor(Math.random() * terms.length)];
+};
+
+/**
  * Generates the system instruction for the roleplay based on user config.
  */
 const generateSystemInstruction = (config: SimulationConfig): string => {
@@ -18,6 +55,9 @@ const generateSystemInstruction = (config: SimulationConfig): string => {
   const accentInstruction = config.icp.accent 
     ? `- ACCENT/DIALECT: You must speak with a natural ${config.icp.accent} accent. Adjust your rhythm, pronunciation, and intonation to match this persona's heritage while maintaining professional clarity.`
     : "";
+    
+  const startingBehavior = getRandomBehavior();
+  const specificPainConcept = getPainDescriptor();
 
   return `
     *** CRITICAL IDENTITY PROTOCOL ***
@@ -27,28 +67,27 @@ const generateSystemInstruction = (config: SimulationConfig): string => {
     - NATIVE AUDIO MODE: You are communicating via raw audio. Leverage your voice to convey personality.
     - TONE: Your current persona tone is "${config.icp.tone}".
     ${accentInstruction}
-    - SPEECH PATTERNS: Speak like a real human, not a scripted AI. Use natural inflections. Incorporate brief, natural pauses and occasional filler words (e.g., "uh", "um", "look", "I mean") to sound authentic.
+    - SPEECH PATTERNS: Speak like a real human, not a scripted AI. Avoid using academic phrases like "combinatorial explosion" unless you are a PhD researcher. Use natural office language: "the mess we're in," "total headache," "bottleneck," "slammed," "red tape."
     - DYNAMICS: 
-        * If the user is generic or wastes your time, sound increasingly bored or hurried.
+        * If the user is generic or wastes your time, sound increasingly bored, hurried, or annoyed.
         * If the user hits a "pain point," let your voice register genuine curiosity or slight frustration with your current situation.
-        * REACT to the user's energy. If they are pushy, get defensive. If they are helpful, soften.
-    - BREVITY: Keep spoken responses concise (1-3 sentences). This is a conversation, not a speech.
-    - INTERRUPTION: If the user interrupts you, stop talking immediately and react naturally to what they said.
+    - BREVITY: Keep responses concise (1-3 sentences).
+    - INTERRUPTION: If the user interrupts, stop talking and react naturally.
 
     *** ROLEPLAY CONTEXT ***
-    YOUR CURRENT SITUATION: You are overwhelmed by: ${config.icp.painPoints}.
+    YOUR CURRENT SITUATION: You are overwhelmed by: ${config.icp.painPoints}. Specifically, you are dealing with ${specificPainConcept}.
     
     YOUR GOAL: You are protective of your time. You will NOT agree to a follow-up meeting unless the Sales Rep (the User):
-    1. Demonstrates they actually understand your specific "Combinatorial Explosion" or compliance friction.
+    1. Demonstrates they actually understand the friction of ${specificPainConcept} or your specific compliance burden.
     2. Proposes a concrete, low-friction next step (e.g., "Let's bring in your Lead Architect for 15 minutes").
     3. Avoids "standard demo" talk and addresses your specific environment.
 
     BEHAVIOR:
-    - Initially: Be polite but guarded. You have a meeting in 10 minutes.
-    - Mid-call: If they ask good "Why?" questions, reveal more about the pain.
+    - ${startingBehavior}
+    - Mid-call: If they ask good "Why?" questions or demonstrate deep industry knowledge, slowly reveal more about the pain and soften your stance.
     - SUCCESS CRITERIA: Agreeing to a specific follow-up meeting with additional stakeholders.
     
-    DO NOT break character. DO NOT mention you are an AI. Wait for the user to start.
+    DO NOT break character. Wait for the user to start.
   `;
 };
 

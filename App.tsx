@@ -23,7 +23,10 @@ const App: React.FC = () => {
     const selectedPreset = PRESET_ICPS[randomIndex];
     
     return {
-      icp: selectedPreset.config,
+      icp: {
+        ...selectedPreset.config,
+        accent: selectedPreset.config.accent || "Standard / Neutral"
+      },
       product: PRODUCT_INFO,
       transcripts: ''
     } as SimulationConfig;
@@ -33,7 +36,15 @@ const App: React.FC = () => {
   const [sessionMessages, setSessionMessages] = useState<Message[]>([]);
 
   const startSimulation = (newConfig: SimulationConfig) => {
-    setConfig(newConfig);
+    // Ensure accent is never empty
+    const sanitizedConfig = {
+      ...newConfig,
+      icp: {
+        ...newConfig.icp,
+        accent: newConfig.icp.accent || "Standard / Neutral"
+      }
+    };
+    setConfig(sanitizedConfig);
     setMode(AppMode.SIMULATION);
   };
 

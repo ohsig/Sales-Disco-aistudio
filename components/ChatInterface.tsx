@@ -23,10 +23,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [isUserSpeaking, setIsUserSpeaking] = useState(false);
   const [isAgentSpeaking, setIsAgentSpeaking] = useState(false);
+  const [userMicLevel, setUserMicLevel] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const inputAudioContextRef = useRef<AudioContext | null>(null);
   const outputAudioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const micRafRef = useRef<number>(0);
   const nextStartTimeRef = useRef<number>(0);
   const sourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
   const sessionPromiseRef = useRef<Promise<any> | null>(null);
@@ -59,8 +62,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
     setConnectionError(null);
     try {
         const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-        
-        // Safety: ensure any previous context is cleaned up
         disconnectVoice();
 
         inputAudioContextRef.current = new AudioContextClass({ sampleRate: 16000 });
@@ -78,14 +79,33 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                 try {
                     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
                     const source = inputCtx.createMediaStreamSource(stream);
+                    
+                    // Setup visualiser
+                    const analyser = inputCtx.createAnalyser();
+                    analyser.fftSize = 256;
+                    source.connect(analyser);
+                    analyserRef.current = analyser;
+
+                    const bufferLength = analyser.frequencyBinCount;
+                    const dataArray = new Uint8Array(bufferLength);
+                    
+                    const updateMicLevel = () => {
+                        if (!analyserRef.current) return;
+                        analyserRef.current.getByteFrequencyData(dataArray);
+                        let sum = 0;
+                        for(let i = 0; i < bufferLength; i++) sum += dataArray[i];
+                        const level = Math.min(100, (sum / bufferLength) * 2.5);
+                        setUserMicLevel(level);
+                        setIsUserSpeaking(level > 10);
+                        micRafRef.current = requestAnimationFrame(updateMicLevel);
+                    };
+                    updateMicLevel();
+
+                    // Setup PCM processing
                     const scriptProcessor = inputCtx.createScriptProcessor(4096, 1, 1);
                     scriptProcessor.onaudioprocess = (e) => {
                         if (!inputAudioContextRef.current || inputAudioContextRef.current.state === 'closed') return;
-                        
                         const inputData = e.inputBuffer.getChannelData(0);
-                        let sum = 0;
-                        for(let i = 0; i < inputData.length; i++) sum += inputData[i] * inputData[i];
-                        setIsUserSpeaking(Math.sqrt(sum / inputData.length) > 0.02); 
                         const pcmBlob = createBlob(inputData);
                         sessionPromiseRef.current?.then((session) => {
                             if (session) session.sendRealtimeInput({ media: pcmBlob });
@@ -155,6 +175,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
   };
 
   const disconnectVoice = () => {
+      if (micRafRef.current) cancelAnimationFrame(micRafRef.current);
+      analyserRef.current = null;
+
       if (sessionPromiseRef.current) {
         sessionPromiseRef.current.then(session => {
           try { session?.close(); } catch(e) {}
@@ -185,6 +208,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
       setVoiceStatus('disconnected');
       setIsUserSpeaking(false); 
       setIsAgentSpeaking(false);
+      setUserMicLevel(0);
       nextStartTimeRef.current = 0;
   };
 
@@ -213,7 +237,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
       {showModeSelect && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#0e101c]/80 backdrop-blur-md animate-fadeIn">
             <div className="glass p-10 rounded-3xl shadow-2xl max-w-xl w-full text-center">
-                <h2 className="text-3xl font-black text-white mb-3">Launch Session</h2>
+                <h2 className="text-3xl font-black text-white mb-3 tracking-tighter uppercase">Launch Session</h2>
                 <p className="text-gray-400 mb-10">Select your preferred training modality</p>
                 <div className="grid grid-cols-2 gap-6">
                     <button onClick={() => { setShowModeSelect(false); }} className="flex flex-col items-center justify-center p-8 rounded-2xl border border-white/10 hover:border-blue-500/50 hover:bg-white/5 transition-all group">
@@ -235,7 +259,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
         </div>
       )}
 
-      {/* Enhanced Session Header */}
       <div className="bg-white/5 backdrop-blur-lg border-b border-white/10 px-6 py-5 flex justify-between items-center z-10">
         <div className="flex items-center gap-4">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 shadow-lg flex items-center justify-center shrink-0 border border-white/20">
@@ -256,7 +279,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
         <div className="flex items-center gap-4">
             {isVoiceMode && (
                 <div className="flex items-center gap-3 px-4 py-1.5 rounded-full border border-white/10 bg-white/5">
-                    <div className={`w-2 h-2 rounded-full ${voiceStatus === 'connected' ? 'bg-green-500 animate-pulse' : 'bg-yellow-500'}`}></div>
+                    <div className={`w-2 h-2 rounded-full ${voiceStatus === 'connected' ? (isUserSpeaking ? 'bg-blue-400 shadow-[0_0_10px_rgba(96,165,250,1)]' : 'bg-green-500 animate-pulse') : 'bg-yellow-500'}`}></div>
                     <span className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">
                         {isUserSpeaking ? 'Listening' : isAgentSpeaking ? 'Speaking' : 'Active'}
                     </span>
@@ -296,18 +319,41 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
       </div>
 
       <div className="p-6 relative z-10">
-        <div className="max-w-5xl mx-auto glass rounded-2xl p-4 flex gap-4 border border-white/10 shadow-2xl">
+        <div className="max-w-5xl mx-auto glass rounded-2xl p-4 flex flex-col gap-2 border border-white/10 shadow-2xl">
             {isVoiceMode ? (
-                <div className="flex-1 h-14 flex items-center justify-center gap-4 text-gray-400">
-                    <div className={`w-3 h-3 rounded-full ${isUserSpeaking ? 'bg-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.8)]' : 'bg-gray-700'}`}></div>
-                    <span className="text-xs font-bold uppercase tracking-widest">{isUserSpeaking ? "Streaming Input..." : "Speak naturally"}</span>
-                    <div className={`w-3 h-3 rounded-full ${isAgentSpeaking ? 'bg-indigo-500 shadow-[0_0_15px_rgba(99,102,241,0.8)]' : 'bg-gray-700'}`}></div>
+                <div className="flex flex-col gap-3 py-2">
+                    <div className="flex items-center justify-center gap-8 text-gray-400">
+                        <div className="flex flex-col items-center gap-1.5">
+                           <div className={`w-3.5 h-3.5 rounded-full transition-all duration-200 ${isUserSpeaking ? 'bg-blue-500 scale-125 shadow-[0_0_15px_rgba(59,130,246,0.8)]' : 'bg-gray-700'}`}></div>
+                           <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${isUserSpeaking ? 'text-blue-400' : 'text-gray-600'}`}>You</span>
+                        </div>
+                        <span className="text-[11px] font-black uppercase tracking-widest text-white/40 bg-white/5 px-4 py-1 rounded-full border border-white/5">
+                            {isUserSpeaking ? "Streaming Mic..." : isAgentSpeaking ? "AI Speaking..." : "Session Active"}
+                        </span>
+                        <div className="flex flex-col items-center gap-1.5">
+                           <div className={`w-3.5 h-3.5 rounded-full transition-all duration-200 ${isAgentSpeaking ? 'bg-indigo-500 scale-125 shadow-[0_0_15px_rgba(99,102,241,0.8)]' : 'bg-gray-700'}`}></div>
+                           <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${isAgentSpeaking ? 'text-indigo-400' : 'text-gray-600'}`}>Agent</span>
+                        </div>
+                    </div>
+                    
+                    {/* Visual Mic Level Indicator - Restored and Enhanced */}
+                    <div className="px-6 mt-2">
+                        <div className="flex items-center gap-3">
+                           <svg className="w-3 h-3 text-gray-500 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clipRule="evenodd"></path></svg>
+                           <div className="h-1.5 flex-1 bg-white/5 rounded-full overflow-hidden flex items-center border border-white/5">
+                               <div 
+                                   className="h-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 transition-all duration-75 shadow-[0_0_15px_rgba(59,130,246,0.6)]" 
+                                   style={{ width: `${userMicLevel}%` }}
+                               ></div>
+                           </div>
+                        </div>
+                    </div>
                 </div>
             ) : (
-                <>
-                <textarea value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSend())} placeholder="Type your response..." className="flex-1 bg-transparent resize-none p-2 outline-none text-white text-sm" rows={1} />
-                <button onClick={handleSend} disabled={isLoading || !inputText.trim()} className={`px-8 rounded-xl font-bold text-xs uppercase tracking-widest transition-all ${isLoading || !inputText.trim() ? 'bg-white/5 text-gray-600' : 'bg-white text-gray-900 hover:bg-gray-200 active:scale-95'}`}>Send</button>
-                </>
+                <div className="flex gap-4 p-1">
+                    <textarea value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSend())} placeholder="Enter your talk track response..." className="flex-1 bg-transparent resize-none p-2 outline-none text-white text-sm placeholder-white/20 min-h-[44px]" rows={1} />
+                    <button onClick={handleSend} disabled={isLoading || !inputText.trim()} className={`px-10 rounded-xl font-black text-[11px] uppercase tracking-widest transition-all ${isLoading || !inputText.trim() ? 'bg-white/5 text-gray-600 cursor-not-allowed' : 'bg-white text-gray-900 hover:bg-blue-50 active:scale-95 shadow-lg'}`}>Send</button>
+                </div>
             )}
         </div>
       </div>

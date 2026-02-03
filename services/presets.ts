@@ -16,8 +16,8 @@ export const PRESET_ICPS: PresetICP[] = [
             role: "Director of Analytics & Business Intelligence",
             companyType: "Fortune 500 Pharmaceutical Company",
             industry: "Pharma / Life Sciences",
-            painPoints: "Facing a 'combinatorial explosion' of 350+ AD groups across Snowflake and Databricks. Access provisioning takes 2-3 weeks, blocking clinical trials. Manual processes create HIPAA/FDA compliance risks. Struggling with audit documentation for hundreds of groups. IT/Security spends 40+ hours/week managing requests.",
-            tone: "Visceral frustration with 'group sprawl'. Professional, compliance-focused, and technically savvy about their data stack (Snowflake/Databricks). Skeptical of 'build vs buy'. Uses terms like PHI, clinical trials, and therapeutic areas."
+            painPoints: "Managing a massive mess of 350+ AD groups across Snowflake and Databricks. Access provisioning is a nightmare taking 2-3 weeks, which is literally stopping clinical trials from starting on time. It's all manual and high-risk.",
+            tone: "Professional, compliance-focused, and technically savvy."
         }
     },
     {
@@ -29,8 +29,8 @@ export const PRESET_ICPS: PresetICP[] = [
             companyType: "Fortune 100 Financial Services Bank",
             industry: "Financial Services / Banking",
             accent: "Indian",
-            painPoints: "Managing 480+ Entra ID groups and SailPoint entitlements is unsustainable. Facing critical PCI DSS and OCC audit findings. Provisioning delays of 3-4 weeks. Cannot efficiently demonstrate least-privilege access or track 'who accessed what' for auditors.",
-            tone: "Risk-averse, data-driven, and deliberate. Focused on ROI, audit readiness, and minimizing operational overhead. Professional and formal. Concerns about SailPoint integration complexity."
+            painPoints: "Our Entra ID group count is exploding past 480 and it's totally unsustainable. We've got PCI DSS and OCC auditors breathing down our necks about over-provisioned access. New analysts are sitting on their hands for a month waiting for permission.",
+            tone: "Risk-averse, data-driven, and deliberate."
         }
     },
     {
@@ -42,8 +42,8 @@ export const PRESET_ICPS: PresetICP[] = [
             role: "VP of Enterprise Data",
             companyType: "Global Automotive OEM",
             industry: "Automotive / IoT",
-            painPoints: "Global operations create massive regional compliance headaches (GDPR, CCPA, China PIPL). Vehicle location data creates high privacy/safety risk. US engineers accessing EU telemetry inappropriately. Managing 350+ groups for region/function combinations is stalling connected vehicle innovation.",
-            tone: "Innovation-driven but legally cautious. Concerned about data localization in China and GDPR fines (4% of revenue). High pressure to enable software-defined vehicle features while protecting telemetry IP."
+            painPoints: "Global operations are a regional compliance nightmare between GDPR, CCPA, and China PIPL. We have no automated way to handle vehicle location data privacy, so legal is blocking half of our IoT projects.",
+            tone: "Innovation-driven but legally cautious."
         }
     },
     {
@@ -55,8 +55,8 @@ export const PRESET_ICPS: PresetICP[] = [
             role: "Chief Information Security Officer",
             companyType: "Tier 1 Defense Contractor",
             industry: "Defense / Aerospace",
-            painPoints: "Strict 'Need to Know' requirements are impossible to enforce with standard roles. CMMC 2.0 Level 2/3 certification pressure is existential. ITAR/EAR export control violations carry criminal penalties. Subcontractor onboarding takes months due to manual data segregation checks.",
-            tone: "Direct, security-first, and highly regulated. Zero tolerance for 'spillage'. Focused on NIST 800-171 controls. Values mission-readiness and technical proof of least-privilege enforcement."
+            painPoints: "Implementing 'Need to Know' is a losing battle with our current group-based model. If we don't fix our data access controls, we're going to fail our CMMC 2.0 Level 3 certification and lose our biggest contracts.",
+            tone: "Direct, security-first, and highly regulated."
         }
     },
     {
@@ -68,8 +68,8 @@ export const PRESET_ICPS: PresetICP[] = [
             role: "VP of Data Platform",
             companyType: "High-Growth FinTech Unicorn",
             industry: "Financial Technology / Payments",
-            painPoints: "Hypergrowth has outpaced governance (30 to 200+ data users in 2 years). SOC 2 audit findings on access controls are recurring. Bank partners demand 'bank-grade' governance or will pull out. Move-fast culture is creating massive compliance debt.",
-            tone: "Fast-paced, cloud-native, and technically elite. Hates friction that slows down engineers but terrified of losing a bank partnership. Needs automation that integrates with Unity Catalog and Okta seamlessly."
+            painPoints: "Hypergrowth has left us with a chaotic access model. SOC 2 auditors are finding the same issues every year because we can't scale manual grants. Developers are annoyed because security is a bottleneck.",
+            tone: "Fast-paced, cloud-native, and technically elite."
         }
     },
     {
@@ -81,8 +81,8 @@ export const PRESET_ICPS: PresetICP[] = [
             companyType: "Fortune 500 Global Retailer",
             industry: "Retail / E-commerce",
             accent: "Indian",
-            painPoints: "PCI DSS 4.0 compliance for payment data is a nightmare. Holiday season requires onboarding hundreds of seasonal workers in days. Multi-cloud (AWS/GCP) inconsistency. Marketing teams need customer insights without seeing full credit card numbers.",
-            tone: "Pragmatic, high-pressure, and seasonal. Focused on omnichannel customer 360 views. Wants solutions that 'just work' for holiday peaks and simplify quarterly PCI assessments."
+            painPoints: "PCI DSS 4.0 for payment data is killing us. During the holiday peak, we have to onboard hundreds of seasonal workers in days, and our current provisioning process just breaks under the load.",
+            tone: "Pragmatic, high-pressure, and seasonal."
         }
     },
     {
@@ -94,8 +94,8 @@ export const PRESET_ICPS: PresetICP[] = [
             role: "Director of Data Governance",
             companyType: "R1 Research University",
             industry: "Higher Education / Research",
-            painPoints: "Decentralized 'Federated Chaos' across 20+ schools. FERPA compliance is inconsistent. Research collaborations delayed by manual IRB access setup. NIH data sharing policy creating new compliance mandates. Export-controlled research (ITAR) requires automated person-based filtering.",
-            tone: "Collaborative but frustrated by silos. Values academic freedom but mandated to ensure compliance. Skeptical of 'corporate' top-down tools that faculty might reject."
+            painPoints: "It's federated chaos across 20+ schools. No one knows who has access to student records, and FERPA compliance is basically a pinky-promise right now. Faculty are frustrated that they can't collaborate.",
+            tone: "Collaborative but frustrated by silos."
         }
     },
     {
@@ -107,8 +107,8 @@ export const PRESET_ICPS: PresetICP[] = [
             companyType: "Global Media & Streaming Service",
             industry: "Media / Entertainment",
             accent: "Indian",
-            painPoints: "COPPA (children's data) isolation is high-risk. Content licensing territorial restrictions (US vs Global) are complex to enforce. Experimentation velocity is slowed by 2-week access requests. ML models commingling sensitive data types.",
-            tone: "Data-driven, high-velocity, and experimentation-focused. Values 'Model Lineage' and rapid iteration. Needs governance that enables speed, not blocks it. Worried about FTC enforcement on kids' privacy."
+            painPoints: "We're terrified of accidental COPPA violations with children's data. Our ML experimentation is crawling because it takes 2 weeks to get legal sign-off for every new data set our scientists want to touch.",
+            tone: "Data-driven, high-velocity, and experimentation-focused."
         }
     },
     {
@@ -120,8 +120,8 @@ export const PRESET_ICPS: PresetICP[] = [
             role: "Chief Data Officer",
             companyType: "Consolidated State IT / Gov Agency",
             industry: "State Government",
-            painPoints: "Cross-agency data sharing is paralyzed by legal/IT barriers. CJIS (Criminal Justice) and FTI (IRS 1075) requirements are massive hurdles. Citizen services suffer because agencies can't share a unified view. Limited technical staff to manage 500+ AD groups.",
-            tone: "Bureaucratic but mission-driven for citizen outcomes. Patient, risk-aware, and focused on federal grant compliance. Needs scalable governance that bridges silos without forcing a full data move."
+            painPoints: "Sharing data between agencies is paralyzed by legal and technical barriers. CJIS requirements for criminal justice data are basically preventing us from doing any cross-agency analytics to improve citizen services.",
+            tone: "Bureaucratic but mission-driven for citizen outcomes."
         }
     },
     {
@@ -133,8 +133,8 @@ export const PRESET_ICPS: PresetICP[] = [
             role: "Director of Enterprise Data",
             companyType: "Major Telecommunications Provider",
             industry: "Telecommunications",
-            painPoints: "CPNI (47 CFR Part 64) compliance for usage data is strict. Location data sensitivity (cell tower/GPS) is under intense regulatory scrutiny. Multi-brand (Wireless + Cable) complexity. 450+ groups and 3-4 week provisioning delays are standard.",
-            tone: "Highly regulated, scale-focused, and operationally deep. Values CALEA compliance and audit readiness. Under pressure to monetize data while avoiding 'creepy' location tracking headlines."
+            painPoints: "CPNI compliance for usage records is a daily struggle. We're under intense regulatory scrutiny for location data privacy, and managing access to cell tower logs is becoming an operational sinkhole.",
+            tone: "Highly regulated, scale-focused, and operationally deep."
         }
     },
     {
@@ -142,12 +142,12 @@ export const PRESET_ICPS: PresetICP[] = [
         config: {
             name: "Emily Thorne",
             voice: "Kore",
-            accent: "Standard / Neutral",
+            accent: "British (RP)",
             role: "VP of Data & Analytics",
             companyType: "Fortune 500 P&C Insurance",
             industry: "Insurance",
-            painPoints: "State-by-state licensing means adjusters can only see claims in states they're licensed. Actuaries need aggregate data but accidentally see individual PII. Catastrophe response requires standing up teams in 48 hours, but access takes 2 weeks. Group sprawl across 50 states is unsustainable.",
-            tone: "Risk-focused, traditional, and meticulous. Concerned about Market Conduct Examinations and SOX controls. Values 'Least Privilege' and licensing compliance above all else."
+            painPoints: "State-by-state licensing is a mess. We have adjusters seeing claims in states they aren't even licensed in because our group sprawl across 50 states is impossible to manage manually.",
+            tone: "Risk-focused, traditional, and meticulous."
         }
     },
     {
@@ -159,8 +159,138 @@ export const PRESET_ICPS: PresetICP[] = [
             role: "Chief Data Officer",
             companyType: "Regional Multi-Hospital Healthcare System",
             industry: "Healthcare",
-            painPoints: "HIPAA 'Minimum Necessary' standard is impossible to prove with coarse roles. 42 CFR Part 2 (substance abuse) and psych notes need complete isolation. Research study startup is blocked by manual IRB access setup. Multi-facility clinicians seeing patient data in hospitals they don't work at.",
-            tone: "Patient-centered, clinical, and strict. Terrified of celebrity patient 'snooping' incidents. High focus on IRB protocols and OCR audit readiness. Values data de-identification for population health research."
+            painPoints: "HIPAA 'Minimum Necessary' is just a slogan here because we can't actually prove it. Doctors are seeing patient charts for facilities where they don't even have shift work. Audit prep is a nightmare.",
+            tone: "Patient-centered, clinical, and strict."
+        }
+    },
+    {
+        name: "VP of Enterprise Data - Sports League",
+        config: {
+            name: "Jordan Smith",
+            voice: "Zephyr",
+            accent: "Standard / Neutral",
+            role: "VP of Enterprise Data",
+            companyType: "Major National Sports League",
+            industry: "Sports & Entertainment",
+            painPoints: "Maintaining competitive balance is tough when we can't strictly separate team data. Player data rights under the CBA are a legal minefield, and we're struggling to enforce them technically.",
+            tone: "Fast-paced, high-stakes, and focused on integrity."
+        }
+    },
+    {
+        name: "CDO - Trucking & Logistics",
+        config: {
+            name: "Bill Henderson",
+            voice: "Fenrir",
+            accent: "American (Southern)",
+            role: "Chief Data Officer",
+            companyType: "National Trucking & Logistics Carrier",
+            industry: "Transportation",
+            painPoints: "FMCSA driver compliance is a massive audit risk. We have to keep shipper rate data strictly confidential, but our current system makes it too easy for people to see things they shouldn't.",
+            tone: "Operations-focused, pragmatic, and direct."
+        }
+    },
+    {
+        name: "Director of Data Governance - Retail Chain",
+        config: {
+            name: "Sarah Jenkins",
+            voice: "Kore",
+            accent: "Standard / Neutral",
+            role: "Director of Data Governance",
+            companyType: "Large National Retail Chain",
+            industry: "Retail",
+            painPoints: "Franchisees are constantly complaining that they can see other stores' data, which is a breach of our agreements. We're failing to protect vendor margin data from unauthorized internal roles.",
+            tone: "Organized, process-driven, and firm."
+        }
+    },
+    {
+        name: "VP of Data Analytics - Pharmaceutical",
+        config: {
+            name: "Dr. Elena Rossi",
+            voice: "Kore",
+            accent: "Standard / Neutral",
+            role: "VP of Data Analytics",
+            companyType: "Fortune 500 Biopharmaceutical",
+            industry: "Life Sciences",
+            painPoints: "Managing access across hundreds of clinical studies is a total disaster. If we mess up blinding requirements, we could invalidate years of research. We need a way to automate these study-level boundaries.",
+            tone: "Scientific, precise, and highly professional."
+        }
+    },
+    {
+        name: "Head of Data Engineering - Mid-Market SaaS",
+        config: {
+            name: "Tyler Thompson",
+            voice: "Puck",
+            accent: "Standard / Neutral",
+            role: "Head of Data Engineering",
+            companyType: "High-Growth B2B SaaS",
+            industry: "Technology",
+            painPoints: "We're moving from startup 'trust everyone' mode to enterprise accountability. Our SOC 2 audit was rough because of our ad-hoc access model. I'm spending all my time on JIRA tickets for Snowflake permissions.",
+            tone: "Energetic, builder-focused, and slightly stressed."
+        }
+    },
+    {
+        name: "Director of Enterprise Data - Consulting",
+        config: {
+            name: "Alistair Vance",
+            voice: "Charon",
+            accent: "British (RP)",
+            role: "Director of Enterprise Data",
+            companyType: "Global Management Consulting Firm",
+            industry: "Professional Services",
+            painPoints: "Ethical walls between competing clients are currently a manual pinky-promise. Our M&A deal teams need absolute isolation, and our current group mess makes that a huge liability for the firm.",
+            tone: "Sophisticated, authoritative, and client-focused."
+        }
+    },
+    {
+        name: "VP of Analytics - Casino Gaming",
+        config: {
+            name: "Vinny Moretti",
+            voice: "Fenrir",
+            accent: "American (New York)",
+            role: "VP of Analytics & Data Science",
+            companyType: "Major Casino & Gaming Resort Operator",
+            industry: "Casino & Gaming",
+            painPoints: "State gaming commissions are brutal about player data access. We can't let employees licensed in NV see NJ player data, but managing those jurisdictional boundaries manually is a full-time job for three people.",
+            tone: "Street-smart, numbers-oriented, and cautious."
+        }
+    },
+    {
+        name: "Head of Data Platform - Airline",
+        config: {
+            name: "James Sterling",
+            voice: "Fenrir",
+            accent: "Standard / Neutral",
+            role: "Head of Data Platform",
+            companyType: "Major US Airline",
+            industry: "Aviation",
+            painPoints: "Managing who can see Passenger Name Records (PNR) is getting out of hand. We need 24/7 data access for operations, but we can't keep scaling these individual permission groups for every new route.",
+            tone: "Operations-focused, safety-conscious, and formal."
+        }
+    },
+    {
+        name: "Director of Data Architecture - Manufacturing",
+        config: {
+            name: "Hans Schmidt",
+            voice: "Charon",
+            accent: "German",
+            role: "Director of Data Architecture",
+            companyType: "Global Manufacturing Conglomerate",
+            industry: "Manufacturing",
+            painPoints: "Export controls like ITAR/EAR are a constant headache. We've got technical data on our servers that non-US persons are accidentally seeing because our group structures are too broad.",
+            tone: "Architectural, systematic, and serious."
+        }
+    },
+    {
+        name: "VP of Enterprise Data - Energy/Utility",
+        config: {
+            name: "Robert Power",
+            voice: "Fenrir",
+            accent: "Standard / Neutral",
+            role: "VP of Enterprise Data",
+            companyType: "Regional Energy Utility",
+            industry: "Utilities",
+            painPoints: "NERC CIP compliance is a high-stakes game for us. Audit prep for grid data is a nightmare, and the convergence of our IT and OT systems is creating a permissions mess we can't solve with standard tools.",
+            tone: "Reliability-focused, traditional, and direct."
         }
     }
 ];
