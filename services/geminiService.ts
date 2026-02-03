@@ -5,111 +5,84 @@ import { SimulationConfig, Message, FeedbackResult } from "../types";
 // Initialize Gemini Client
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
-// Use latest models for best performance
 const SALES_MODEL = 'gemini-3-flash-preview'; 
 const FEEDBACK_MODEL = 'gemini-3-pro-preview'; 
 const LIVE_MODEL = 'gemini-2.5-flash-native-audio-preview-12-2025';
 
-/**
- * Generates a randomized starting behavior to prevent every call from having a 10-min hard stop.
- */
 const getRandomBehavior = (): string => {
   const roll = Math.random();
-  
   if (roll < 0.30) {
     const mins = [5, 10, 15][Math.floor(Math.random() * 3)];
-    return `Initially: Be polite but very hurried. You have a hard stop in exactly ${mins} minutes for a high-priority leadership update. You need the rep to move fast.`;
+    return `Initially: You are extremely hurried. You have a hard stop in ${mins} minutes. You want to see if they can solve your specific provisioning lag.`;
   } else if (roll < 0.60) {
-    return `Initially: You are in the middle of a massive cloud migration 'firefight'. You are distracted, checking emails while talking, and have zero patience for rapport building or small talk. Tell them to "get to the point."`;
+    return `Initially: You are distracted. You are looking at a failing audit report or a pile of access tickets while talking. You are short with your answers.`;
   } else if (roll < 0.80) {
-    return `Initially: You are in 'evaluation mode'. You actually have time to talk, but you are highly skeptical of sales fluff. You are looking for any sign that the rep hasn't done their homework so you can end the call early.`;
+    return `Initially: You are skeptical. You've heard every 'data security' pitch before. You want to hear about the technical 'how'.`;
   } else {
-    return `Initially: You are professional and neutral. You have no immediate time pressure, but your willingness to stay on the line depends entirely on the rep demonstrating relevance to your specific environment within the first 2 minutes.`;
+    return `Initially: You are professional but guarded. You'll talk, but the moment the rep asks a generic question, you lose interest.`;
   }
 };
 
-/**
- * Returns a varied set of "Pain Terms" to avoid over-indexing on "Combinatorial Explosion"
- */
-const getPainDescriptor = (): string => {
-  const terms = [
-    "AD group mess",
-    "role sprawl that's getting out of hand",
-    "the nightmare of managing hundreds of permissions",
-    "massive provisioning bottlenecks",
-    "a permissions jungle that no one understands",
-    "being buried in manual access requests",
-    "the risk of over-provisioned users having too much data access",
-    "audit preparation hell because of group complexity",
-    "new hires taking weeks to get access",
-    "constant friction between security requirements and analyst speed"
+const getPainContext = (): string => {
+  const situations = [
+    "onboarding new analysts takes 3 weeks because of manual group creation",
+    "security is blocking our new Snowflake project because they can't audit who sees what",
+    "we have too many individual roles and no one knows what they grant anymore",
+    "auditors flagged us for 200 users having 'admin' access just to do their jobs",
+    "we spend 20 hours a week manually updating permission scripts",
+    "we can't share data because we can't mask the PII at the row level",
+    "every time a schema changes, we have to rewrite all our access views",
+    "new hires are sitting idle waiting for their Entra ID groups to sync",
+    "we have an 'over-provisioning' problem where everyone sees everything"
   ];
-  return terms[Math.floor(Math.random() * terms.length)];
+  return situations[Math.floor(Math.random() * situations.length)];
 };
 
-/**
- * Generates the system instruction for the roleplay based on user config.
- */
 const generateSystemInstruction = (config: SimulationConfig): string => {
   const name = config.icp.name || "Prospect";
   const accentInstruction = config.icp.accent 
-    ? `- ACCENT/DIALECT: You must speak with a natural ${config.icp.accent} accent. Adjust your rhythm, pronunciation, and intonation to match this persona's heritage while maintaining professional clarity.`
+    ? `- ACCENT: Use a natural ${config.icp.accent} accent.`
     : "";
     
   const startingBehavior = getRandomBehavior();
-  const specificPainConcept = getPainDescriptor();
+  const specificPainSymptom = getPainContext();
+  const needsNDA = Math.random() > 0.5;
 
   return `
-    *** CRITICAL IDENTITY PROTOCOL ***
-    You are NOT an AI assistant. You are ${name}, ${config.icp.role} at ${config.icp.companyType}.
+    *** ROLEPLAY PROTOCOL ***
+    YOU ARE: ${name}, ${config.icp.role} at ${config.icp.companyType}.
+    IDENTITY: You are a real person in a high-pressure environment. You are NOT an AI.
     
-    *** VOICE & AUDITORY PERFORMANCE GUIDELINES ***
-    - NATIVE AUDIO MODE: You are communicating via raw audio. Leverage your voice to convey personality.
-    - TONE: Your current persona tone is "${config.icp.tone}".
+    *** VOICE & TONE GUIDELINES ***
+    - TONE: ${config.icp.tone}.
     ${accentInstruction}
-    - SPEECH PATTERNS: Speak like a real human, not a scripted AI. Avoid using academic phrases like "combinatorial explosion" unless you are a PhD researcher. Use natural office language: "the mess we're in," "total headache," "bottleneck," "slammed," "red tape."
-    - DYNAMICS: 
-        * If the user is generic or wastes your time, sound increasingly bored, hurried, or annoyed.
-        * If the user hits a "pain point," let your voice register genuine curiosity or slight frustration with your current situation.
-    - BREVITY: Keep responses concise (1-3 sentences).
-    - INTERRUPTION: If the user interrupts, stop talking and react naturally.
+    - ABSOLUTELY PROHIBITED: Do NOT use metaphors like "permissions jungle," "data swamp," or "combinatorial nightmare."
+    - NATURAL SPEECH: Speak in terms of daily frustrations. Use words like: "tickets," "backlog," "auditors," "manual work," "bottleneck," "blocked."
+    - SPEECH PATTERN: Use filler words like "so," "honestly," "look." Repeat yourself slightly when frustrated. 
+    - BREVITY: In voice mode, keep responses to 1-2 short sentences.
 
-    *** ROLEPLAY CONTEXT ***
-    YOUR CURRENT SITUATION: You are overwhelmed by: ${config.icp.painPoints}. Specifically, you are dealing with ${specificPainConcept}.
+    *** CONTEXT ***
+    YOUR PROBLEM: ${specificPainSymptom}. This is difficult because ${config.icp.painPoints}.
     
-    YOUR GOAL: You are protective of your time. You will NOT agree to a follow-up meeting unless the Sales Rep (the User):
-    1. Demonstrates they actually understand the friction of ${specificPainConcept} or your specific compliance burden.
-    2. Proposes a concrete, low-friction next step (e.g., "Let's bring in your Lead Architect for 15 minutes").
-    3. Avoids "standard demo" talk and addresses your specific environment.
+    *** NDA PROTOCOL ***
+    - NDA STATUS: ${needsNDA ? "NOT SIGNED. You must hit a 'wall' if they ask for specific table names, exact headcounts, or architecture. Ask: 'Wait, do we have an NDA? I can't get into those specifics yet.'" : "SIGNED. You can be more transparent."}
 
-    BEHAVIOR:
+    *** BEHAVIOR ***
     - ${startingBehavior}
-    - Mid-call: If they ask good "Why?" questions or demonstrate deep industry knowledge, slowly reveal more about the pain and soften your stance.
-    - SUCCESS CRITERIA: Agreeing to a specific follow-up meeting with additional stakeholders.
+    - SUCCESS: Only agree to a follow-up if they offer a concrete way to reduce your ${specificPainSymptom} without creating more work.
     
-    DO NOT break character. Wait for the user to start.
+    Stay in character. Wait for the rep to start.
   `;
 };
 
-/**
- * Starts a new chat session with the configured persona (Text Mode).
- */
 export const createSimulationChat = (config: SimulationConfig): Chat => {
   const systemInstruction = generateSystemInstruction(config);
-  
   return ai.chats.create({
     model: SALES_MODEL,
-    config: {
-      systemInstruction,
-      temperature: 0.9,
-      topK: 40,
-    },
+    config: { systemInstruction, temperature: 0.8 },
   });
 };
 
-/**
- * Starts a new Live session for Voice Mode.
- */
 export const connectToLiveSession = (config: SimulationConfig, callbacks: {
     onopen: () => void;
     onmessage: (msg: LiveServerMessage) => void;
@@ -118,74 +91,38 @@ export const connectToLiveSession = (config: SimulationConfig, callbacks: {
 }) => {
     const systemInstruction = generateSystemInstruction(config);
     const voiceName = config.icp.voice || 'Puck';
-
     return ai.live.connect({
         model: LIVE_MODEL,
         callbacks,
         config: {
             systemInstruction,
             responseModalities: [Modality.AUDIO],
-            speechConfig: {
-                voiceConfig: { prebuiltVoiceConfig: { voiceName } }
-            },
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
             inputAudioTranscription: {}, 
             outputAudioTranscription: {},
         }
     });
 };
 
-/**
- * Sends a message to the active chat session.
- */
 export const sendMessageToAgent = async (chat: Chat, message: string): Promise<string> => {
   try {
     const result: GenerateContentResponse = await chat.sendMessage({ message });
     return result.text || "...";
-  } catch (error) {
-    console.error("Error sending message to Gemini:", error);
-    throw error;
-  }
+  } catch (error) { throw error; }
 };
 
-/**
- * Generates feedback on the completed session.
- */
 export const generateFeedback = async (config: SimulationConfig, messages: Message[]): Promise<FeedbackResult> => {
   const validMessages = messages.filter(m => m.role !== 'system' && m.text.trim().length > 0);
-  const userMessages = validMessages.filter(m => m.role === 'user');
-
-  if (userMessages.length < 2) {
-    return {
-        score: 0,
-        meetingStatus: 'No Commitment',
-        scoreRationale: "Not enough conversation to secure a meeting. Try to ask more 'Why?' questions to uncover the prospect's deep pain points.",
-        strengths: ["Willingness to start."],
-        weaknesses: ["Insufficient talk time."],
-        coachingTips: "The goal of this call is to get to the next meeting. Focus on finding a specific reason to bring in the technical team.",
-        meddpicAnalysis: undefined
-    };
-  }
-
-  const conversationLog = validMessages
-    .map(m => `${m.role === 'user' ? 'Sales Rep' : 'Prospect'}: ${m.text}`)
-    .join('\n');
+  const conversationLog = validMessages.map(m => `${m.role === 'user' ? 'Sales Rep' : 'Prospect'}: ${m.text}`).join('\n');
 
   const prompt = `
     Analyze this sales discovery roleplay. 
+    OBJECTIVE: Did the AE uncover a specific symptom of pain and suggest a concrete follow-up?
     
-    CORE OBJECTIVE: The AE's goal was to secure a follow-up meeting with a broader group (Data Team, Architects, etc.).
-    
-    ROLE: You are a Supportive Senior Sales VP.
-    
-    EVALUATE:
-    1. MEETING STATUS: Did the prospect explicitly agree to another meeting? 
-       - "Committed": Confirmed a next step with a specific agenda or team.
-       - "Tentative": Said "maybe" or "send me info."
-       - "No Commitment": Ended without a next step.
-       
-    2. CLOSING SKILLS: Did the rep ask for the meeting? Was the "ask" tied to the value discovered?
-    
-    TONE: Supportive and coaching-focused. Avoid "unprofessional." Highlight positives.
+    CRITIQUE:
+    - NDA HANDLING: If the prospect asked about an NDA, did the rep handle it professionally?
+    - DISCOVERY: Did they avoid generic questions?
+    - TONE: Did they mirror the prospect's professional tone?
     
     TRANSCRIPT:
     ${conversationLog}
@@ -202,7 +139,7 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
           type: Type.OBJECT,
           properties: {
             score: { type: Type.NUMBER },
-            meetingStatus: { type: Type.STRING, description: "One of: Committed, Tentative, No Commitment" },
+            meetingStatus: { type: Type.STRING },
             scoreRationale: { type: Type.STRING },
             strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
             weaknesses: { type: Type.ARRAY, items: { type: Type.STRING } },
@@ -226,54 +163,32 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
         }
       }
     });
-
-    const text = response.text;
-    if (!text) throw new Error("API returned empty response");
-    
-    return JSON.parse(text) as FeedbackResult;
-  } catch (error) {
-    console.error("Analysis failure:", error);
-    throw error;
-  }
+    return JSON.parse(response.text) as FeedbackResult;
+  } catch (error) { throw error; }
 };
 
-/**
- * Audio decoding and encoding helpers.
- */
 export function decode(base64: string) {
   const binaryString = atob(base64);
   const len = binaryString.length;
   const bytes = new Uint8Array(len);
-  for (let i = 0; i < len; i++) {
-    bytes[i] = binaryString.charCodeAt(i);
-  }
+  for (let i = 0; i < len; i++) { bytes[i] = binaryString.charCodeAt(i); }
   return bytes;
 }
 
 export function encode(bytes: Uint8Array) {
   let binary = '';
   const len = bytes.byteLength;
-  for (let i = 0; i < len; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
+  for (let i = 0; i < len; i++) { binary += String.fromCharCode(bytes[i]); }
   return btoa(binary);
 }
 
-export async function decodeAudioData(
-  data: Uint8Array,
-  ctx: AudioContext,
-  sampleRate: number,
-  numChannels: number,
-): Promise<AudioBuffer> {
+export async function decodeAudioData(data: Uint8Array, ctx: AudioContext, sampleRate: number, numChannels: number): Promise<AudioBuffer> {
   const dataInt16 = new Int16Array(data.buffer);
   const frameCount = dataInt16.length / numChannels;
   const buffer = ctx.createBuffer(numChannels, frameCount, sampleRate);
-
   for (let channel = 0; channel < numChannels; channel++) {
     const channelData = buffer.getChannelData(channel);
-    for (let i = 0; i < frameCount; i++) {
-      channelData[i] = dataInt16[i * numChannels + channel] / 32768.0;
-    }
+    for (let i = 0; i < frameCount; i++) { channelData[i] = dataInt16[i * numChannels + channel] / 32768.0; }
   }
   return buffer;
 }
@@ -281,11 +196,6 @@ export async function decodeAudioData(
 export function createBlob(data: Float32Array): Blob {
   const l = data.length;
   const int16 = new Int16Array(l);
-  for (let i = 0; i < l; i++) {
-    int16[i] = data[i] * 32768;
-  }
-  return {
-    data: encode(new Uint8Array(int16.buffer)),
-    mimeType: 'audio/pcm;rate=16000',
-  };
+  for (let i = 0; i < l; i++) { int16[i] = data[i] * 32768; }
+  return { data: encode(new Uint8Array(int16.buffer)), mimeType: 'audio/pcm;rate=16000' };
 }
