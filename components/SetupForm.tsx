@@ -1,5 +1,5 @@
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import { SimulationConfig } from '../types';
 import { PRESET_ICPS } from '../services/presets';
 
@@ -7,8 +7,6 @@ interface SetupFormProps {
   initialConfig: SimulationConfig;
   onStartSimulation: (config: SimulationConfig) => void;
 }
-
-const STORAGE_KEY = 'IMMUTA_DISCOLAB_PROFILES';
 
 const ACCENT_OPTIONS = [
   "Standard / Neutral",
@@ -26,11 +24,6 @@ const ACCENT_OPTIONS = [
 const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation }) => {
   const [config, setConfig] = useState<SimulationConfig>(initialConfig);
   const [activeTab, setActiveTab] = useState<'icp' | 'product' | 'context'>('icp');
-  
-  const [isTestingAudio, setIsTestingAudio] = useState(false);
-  const [micVolume, setMicVolume] = useState(0);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const animationFrameRef = useRef<number>(0);
 
   const handlePresetLoad = (index: number) => {
       if (index >= 0 && index < PRESET_ICPS.length) {
@@ -55,51 +48,6 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
   };
 
   const inputClass = "w-full p-2.5 bg-white/5 border border-white/10 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-white placeholder-white/20 transition-all hover:bg-white/10";
-
-  const stopAudioTest = () => {
-    if (audioContextRef.current) {
-        if (audioContextRef.current.state !== 'closed') {
-          audioContextRef.current.close().catch(() => {});
-        }
-        audioContextRef.current = null;
-    }
-    if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current);
-        animationFrameRef.current = 0;
-    }
-    setIsTestingAudio(false);
-    setMicVolume(0);
-  };
-
-  const startAudioTest = async () => {
-      try {
-          stopAudioTest();
-          const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-          audioContextRef.current = ctx;
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          const source = ctx.createMediaStreamSource(stream);
-          const analyser = ctx.createAnalyser();
-          analyser.fftSize = 256;
-          source.connect(analyser);
-          const bufferLength = analyser.frequencyBinCount;
-          const dataArray = new Uint8Array(bufferLength);
-          const updateVolume = () => {
-              if (!audioContextRef.current || audioContextRef.current.state === 'closed') return;
-              analyser.getByteFrequencyData(dataArray);
-              let sum = 0;
-              for(let i = 0; i < bufferLength; i++) sum += dataArray[i];
-              setMicVolume(Math.min(100, (sum / bufferLength) * 2.5));
-              animationFrameRef.current = requestAnimationFrame(updateVolume);
-          };
-          updateVolume();
-          setIsTestingAudio(true);
-      } catch (err) {
-          console.error("Audio test failed", err);
-          alert("Microphone access denied or audio system unavailable.");
-      }
-  };
-
-  useEffect(() => { return () => stopAudioTest(); }, []);
 
   return (
     <div className="max-w-4xl mx-auto p-8 glass rounded-2xl border border-white/10 shadow-2xl relative overflow-hidden">
@@ -228,20 +176,6 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
 
         {activeTab === 'context' && (
           <div className="space-y-6 animate-fadeIn">
-             <div className="bg-white/5 p-5 rounded-xl border border-white/5">
-                <div className="flex justify-between items-center mb-4">
-                    <h3 className="font-bold text-white flex items-center gap-2 text-sm uppercase tracking-widest">
-                        Audio Check
-                    </h3>
-                    <button onClick={isTestingAudio ? stopAudioTest : startAudioTest} className={`text-xs px-4 py-1.5 rounded-lg font-bold transition-all ${isTestingAudio ? 'bg-red-500 text-white shadow-[0_0_15px_rgba(239,68,68,0.4)]' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
-                        {isTestingAudio ? 'STOP METER' : 'TEST MIC'}
-                    </button>
-                </div>
-                <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden mb-2">
-                    <div className="h-full bg-blue-500 transition-all duration-75 shadow-[0_0_10px_rgba(59,130,246,0.5)]" style={{ width: `${micVolume}%` }}></div>
-                </div>
-            </div>
-
             <div>
               <label className="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-widest">Training Style (Sample Transcripts)</label>
               <textarea className={`${inputClass} font-mono text-xs h-64`} value={config.transcripts} onChange={(e) => setConfig(prev => ({ ...prev, transcripts: e.target.value }))} placeholder="Provide real logs to tune character personality..." />
@@ -249,7 +183,7 @@ const SetupForm: React.FC<SetupFormProps> = ({ initialConfig, onStartSimulation 
             
             <div className="flex justify-between items-center pt-8 border-t border-white/10">
                <button onClick={() => setActiveTab('product')} className="text-gray-400 font-bold hover:text-white transition-colors px-4">Back</button>
-              <button onClick={() => { stopAudioTest(); onStartSimulation(config); }} className="px-12 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black uppercase tracking-widest rounded-xl shadow-2xl hover:scale-[1.02] active:scale-[0.98] transition-all">
+              <button onClick={() => { onStartSimulation(config); }} className="px-12 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black uppercase tracking-widest rounded-xl shadow-2xl hover:scale-[1.02] active:scale-[0.98] transition-all">
                 Launch Disco Session
               </button>
             </div>

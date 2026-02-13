@@ -9,7 +9,13 @@ interface ChatInterfaceProps {
   onEndSession: (messages: Message[]) => void;
 }
 
-type VoiceStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
+type VoiceStatus = 'disconnected' | 'connecting' | 'connected' | 'error' | 'paused';
+
+const formatTime = (seconds: number) => {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
+};
 
 const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) => {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -17,6 +23,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showModeSelect, setShowModeSelect] = useState(true);
+  const [showAudioCheck, setShowAudioCheck] = useState(false);
   const [chatSession, setChatSession] = useState<Chat | null>(null);
   const [isVoiceMode, setIsVoiceMode] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>('disconnected');
@@ -24,6 +31,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
   const [isUserSpeaking, setIsUserSpeaking] = useState(false);
   const [isAgentSpeaking, setIsAgentSpeaking] = useState(false);
   const [userMicLevel, setUserMicLevel] = useState(0);
+  const [sessionTime, setSessionTime] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const inputAudioContextRef = useRef<AudioContext | null>(null);
@@ -33,6 +41,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
   const nextStartTimeRef = useRef<number>(0);
   const sourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
   const sessionPromiseRef = useRef<Promise<any> | null>(null);
+  const timerIntervalRef = useRef<number | null>(null);
 
   const [liveInputTranscript, setLiveInputTranscript] = useState('');
   const [liveOutputTranscript, setLiveOutputTranscript] = useState('');
@@ -42,67 +51,127 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
   useEffect(() => { messagesRef.current = messages; }, [messages]);
 
   useEffect(() => {
-    if (!isVoiceMode && !chatSession) {
+    if (!isVoiceMode && !chatSession && !showModeSelect && !showAudioCheck) {
         const session = createSimulationChat(config);
         setChatSession(session);
     }
-  }, [isVoiceMode, chatSession, config]);
+  }, [isVoiceMode, chatSession, config, showModeSelect, showAudioCheck]);
+
+  // Timer logic for voice session
+  useEffect(() => {
+    if (voiceStatus === 'connected' && isVoiceMode) {
+        timerIntervalRef.current = window.setInterval(() => {
+            setSessionTime(prev => prev + 1);
+        }, 1000);
+    } else {
+        if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+    }
+    return () => { if (timerIntervalRef.current) clearInterval(timerIntervalRef.current); };
+  }, [voiceStatus, isVoiceMode]);
+
+  // Handle Voice Connection Notification
+  useEffect(() => {
+    if (voiceStatus === 'connected' && isVoiceMode) {
+        const welcomeMsg: Message = {
+            id: `sys-${Date.now()}`,
+            role: 'system',
+            text: `${config.icp.name} has joined the call. You may begin speaking.`,
+            timestamp: Date.now()
+        };
+        setMessages(prev => {
+            if (prev.some(m => m.role === 'system' && m.text.includes('joined the call'))) return prev;
+            return [...prev, welcomeMsg];
+        });
+    }
+  }, [voiceStatus, isVoiceMode, config.icp.name]);
 
   useEffect(() => { return () => disconnectVoice(); }, []);
 
-  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, liveInputTranscript, liveOutputTranscript]);
+  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, liveInputTranscript, liveOutputTranscript, voiceStatus]);
 
   const toggleFlag = (id: string) => {
     setMessages(prev => prev.map(m => m.id === id ? { ...m, flagged: !m.flagged } : m));
   };
 
+  const initAudioForCheck = async () => {
+      setShowModeSelect(false);
+      setShowAudioCheck(true);
+      try {
+          const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+          const tempCtx = new AudioContextClass({ sampleRate: 16000 });
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const source = tempCtx.createMediaStreamSource(stream);
+          const analyser = tempCtx.createAnalyser();
+          analyser.fftSize = 256;
+          source.connect(analyser);
+          
+          inputAudioContextRef.current = tempCtx;
+          analyserRef.current = analyser;
+
+          const bufferLength = analyser.frequencyBinCount;
+          const dataArray = new Uint8Array(bufferLength);
+          
+          const updateMicLevel = () => {
+              if (!analyserRef.current) return;
+              analyserRef.current.getByteFrequencyData(dataArray);
+              let sum = 0;
+              for(let i = 0; i < bufferLength; i++) sum += dataArray[i];
+              const level = Math.min(100, (sum / bufferLength) * 2.5);
+              setUserMicLevel(level);
+              micRafRef.current = requestAnimationFrame(updateMicLevel);
+          };
+          updateMicLevel();
+      } catch (e) {
+          setConnectionError("Microphone access denied.");
+          setShowAudioCheck(false);
+          setShowModeSelect(true);
+      }
+  };
+
   const startVoiceSession = async () => {
     setIsVoiceMode(true);
+    setShowAudioCheck(false);
     setVoiceStatus('connecting');
     setConnectionError(null);
-    try {
-        const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-        disconnectVoice();
+    
+    // Generate context summary if this is a reconnection
+    const historySummary = messagesRef.current
+        .filter(m => m.role !== 'system')
+        .map(m => `${m.role === 'user' ? 'AE' : config.icp.name}: ${m.text}`)
+        .join('\n');
 
-        inputAudioContextRef.current = new AudioContextClass({ sampleRate: 16000 });
+    try {
+        let inputCtx = inputAudioContextRef.current;
+        if (!inputCtx || inputCtx.state === 'closed') {
+            const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+            inputCtx = new AudioContextClass({ sampleRate: 16000 });
+            inputAudioContextRef.current = inputCtx;
+        }
+        
+        const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
         outputAudioContextRef.current = new AudioContextClass({ sampleRate: 24000 });
-        
-        await outputAudioContextRef.current.resume();
-        await inputAudioContextRef.current.resume();
-        
-        const inputCtx = inputAudioContextRef.current;
         const outputCtx = outputAudioContextRef.current;
+
+        await outputCtx.resume();
+        await inputCtx.resume();
         
         sessionPromiseRef.current = connectToLiveSession(config, {
             onopen: async () => {
                 setVoiceStatus('connected');
                 try {
                     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                    const source = inputCtx.createMediaStreamSource(stream);
+                    const source = inputCtx!.createMediaStreamSource(stream);
                     
-                    // Setup visualiser
-                    const analyser = inputCtx.createAnalyser();
-                    analyser.fftSize = 256;
-                    source.connect(analyser);
-                    analyserRef.current = analyser;
-
-                    const bufferLength = analyser.frequencyBinCount;
-                    const dataArray = new Uint8Array(bufferLength);
-                    
-                    const updateMicLevel = () => {
-                        if (!analyserRef.current) return;
-                        analyserRef.current.getByteFrequencyData(dataArray);
-                        let sum = 0;
-                        for(let i = 0; i < bufferLength; i++) sum += dataArray[i];
-                        const level = Math.min(100, (sum / bufferLength) * 2.5);
-                        setUserMicLevel(level);
-                        setIsUserSpeaking(level > 10);
-                        micRafRef.current = requestAnimationFrame(updateMicLevel);
-                    };
-                    updateMicLevel();
+                    // Setup Analyser
+                    if (!analyserRef.current) {
+                        const analyser = inputCtx!.createAnalyser();
+                        analyser.fftSize = 256;
+                        analyserRef.current = analyser;
+                    }
+                    source.connect(analyserRef.current!);
 
                     // Setup PCM processing
-                    const scriptProcessor = inputCtx.createScriptProcessor(4096, 1, 1);
+                    const scriptProcessor = inputCtx!.createScriptProcessor(4096, 1, 1);
                     scriptProcessor.onaudioprocess = (e) => {
                         if (!inputAudioContextRef.current || inputAudioContextRef.current.state === 'closed') return;
                         const inputData = e.inputBuffer.getChannelData(0);
@@ -112,7 +181,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                         });
                     };
                     source.connect(scriptProcessor);
-                    scriptProcessor.connect(inputCtx.destination);
+                    scriptProcessor.connect(inputCtx!.destination);
                 } catch (e) {
                     setConnectionError("Microphone access denied.");
                     setVoiceStatus('error');
@@ -154,9 +223,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                     nextStartTimeRef.current = 0;
                 }
             },
-            onclose: () => setVoiceStatus('disconnected'),
+            onclose: () => {
+                setVoiceStatus('paused');
+                commitTranscripts();
+            },
             onerror: () => setVoiceStatus('error')
-        });
+        }, historySummary);
     } catch (err) { 
         console.error("Voice start failed", err);
         disconnectVoice(); 
@@ -177,6 +249,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
   const disconnectVoice = () => {
       if (micRafRef.current) cancelAnimationFrame(micRafRef.current);
       analyserRef.current = null;
+      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
 
       if (sessionPromiseRef.current) {
         sessionPromiseRef.current.then(session => {
@@ -209,6 +282,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
       setIsUserSpeaking(false); 
       setIsAgentSpeaking(false);
       setUserMicLevel(0);
+      setSessionTime(0);
       nextStartTimeRef.current = 0;
   };
 
@@ -247,16 +321,95 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                         <h3 className="font-bold text-white text-lg mb-2">Text-Based</h3>
                         <p className="text-sm text-gray-500">Practice via chat</p>
                     </button>
-                    <button onClick={() => { setShowModeSelect(false); startVoiceSession(); }} className="flex flex-col items-center justify-center p-8 rounded-2xl border border-blue-500/20 bg-blue-500/10 hover:border-blue-500/50 hover:bg-blue-500/20 transition-all group">
+                    <button onClick={() => { initAudioForCheck(); }} className="flex flex-col items-center justify-center p-8 rounded-2xl border border-blue-500/20 bg-blue-500/10 hover:border-blue-500/50 hover:bg-blue-500/20 transition-all group">
                         <div className="w-16 h-16 bg-blue-500/20 rounded-full flex items-center justify-center mb-6 group-hover:scale-110 transition-transform shadow-[0_0_30px_rgba(59,130,246,0.3)]">
                             <svg className="w-8 h-8 text-blue-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
                         </div>
-                        <h3 className="font-bold text-white text-lg mb-2">Voice-First</h3>
+                        <h3 className="font-bold text-white text-lg mb-2">Voice-Based</h3>
                         <p className="text-sm text-blue-200/50">Real-time simulation</p>
                     </button>
                 </div>
             </div>
         </div>
+      )}
+
+      {showAudioCheck && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#0e101c]/90 backdrop-blur-xl animate-fadeIn">
+            <div className="glass p-12 rounded-3xl shadow-2xl max-w-md w-full text-center space-y-8">
+                <div className="space-y-2">
+                    <h2 className="text-2xl font-black text-white uppercase tracking-tight">Audio Verification</h2>
+                    <p className="text-gray-400 text-sm">Please ensure your microphone is picking up sound.</p>
+                </div>
+                
+                <div className="bg-black/30 p-8 rounded-2xl border border-white/5 space-y-6">
+                    <div className="flex justify-center">
+                        <div className="w-16 h-16 bg-blue-500/20 rounded-full flex items-center justify-center animate-pulse">
+                            <svg className="w-8 h-8 text-blue-400" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clipRule="evenodd"></path></svg>
+                        </div>
+                    </div>
+                    
+                    <div className="space-y-2 text-left">
+                        <label className="text-[10px] font-black text-blue-400 uppercase tracking-widest px-1">Microphone Input Level</label>
+                        <div className="h-4 w-full bg-white/5 rounded-lg overflow-hidden border border-white/10 p-0.5">
+                            <div 
+                                className="h-full bg-gradient-to-r from-blue-600 via-indigo-500 to-purple-500 rounded-md transition-all duration-75" 
+                                style={{ width: `${userMicLevel}%` }}
+                            ></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="flex flex-col gap-3">
+                    <button 
+                        onClick={startVoiceSession}
+                        className="w-full py-4 bg-white text-gray-900 font-black uppercase tracking-widest rounded-xl shadow-xl hover:bg-gray-100 active:scale-[0.98] transition-all"
+                    >
+                        Start Voice Simulation
+                    </button>
+                    <button 
+                        onClick={() => { setShowAudioCheck(false); setShowModeSelect(true); disconnectVoice(); }}
+                        className="w-full py-3 bg-white/5 text-gray-400 font-bold uppercase tracking-widest text-xs rounded-xl hover:text-white transition-all"
+                    >
+                        Switch to Text Mode
+                    </button>
+                </div>
+            </div>
+        </div>
+      )}
+
+      {voiceStatus === 'connecting' && (
+          <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+              <div className="flex flex-col items-center gap-4">
+                  <div className="w-12 h-12 border-4 border-blue-500/20 border-t-blue-500 rounded-full animate-spin"></div>
+                  <p className="text-blue-400 font-black uppercase tracking-widest text-xs">Connecting to {config.icp.name}...</p>
+              </div>
+          </div>
+      )}
+
+      {voiceStatus === 'paused' && (
+          <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-md animate-fadeIn">
+              <div className="glass p-10 rounded-3xl shadow-2xl max-w-sm w-full text-center space-y-6">
+                  <div className="w-16 h-16 mx-auto bg-yellow-500/20 rounded-full flex items-center justify-center">
+                      <svg className="w-8 h-8 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                  </div>
+                  <div className="space-y-2">
+                      <h3 className="text-xl font-black text-white uppercase tracking-tight">Call Paused</h3>
+                      <p className="text-gray-400 text-sm">The 3-minute preview session has concluded. You can resume to continue your pitch.</p>
+                  </div>
+                  <button 
+                    onClick={startVoiceSession}
+                    className="w-full py-4 bg-white text-gray-900 font-black uppercase tracking-widest rounded-xl shadow-xl hover:bg-gray-100 transition-all"
+                  >
+                      Resume Call
+                  </button>
+                  <button 
+                    onClick={handleEndSession}
+                    className="w-full py-2 text-red-400 font-bold uppercase tracking-widest text-[10px] hover:text-red-300 transition-all"
+                  >
+                      End Session and Analyze
+                  </button>
+              </div>
+          </div>
       )}
 
       <div className="bg-white/5 backdrop-blur-lg border-b border-white/10 px-6 py-5 flex justify-between items-center z-10">
@@ -281,8 +434,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                 <div className="flex items-center gap-3 px-4 py-1.5 rounded-full border border-white/10 bg-white/5">
                     <div className={`w-2 h-2 rounded-full ${voiceStatus === 'connected' ? (isUserSpeaking ? 'bg-blue-400 shadow-[0_0_10px_rgba(96,165,250,1)]' : 'bg-green-500 animate-pulse') : 'bg-yellow-500'}`}></div>
                     <span className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">
-                        {isUserSpeaking ? 'Listening' : isAgentSpeaking ? 'Speaking' : 'Active'}
+                        {voiceStatus === 'connected' ? (isUserSpeaking ? 'Listening' : isAgentSpeaking ? 'Speaking' : 'Call Connected') : (voiceStatus === 'paused' ? 'Paused' : 'Connecting')}
                     </span>
+                    <span className="text-[10px] font-mono text-white/40 border-l border-white/10 pl-3">{formatTime(sessionTime)}</span>
                 </div>
             )}
             <button onClick={handleEndSession} className="px-5 py-2 bg-red-500/10 text-red-400 border border-red-500/20 rounded-full hover:bg-red-500/20 text-[11px] font-black uppercase tracking-widest transition-all">
@@ -293,18 +447,27 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
 
       <div className="flex-1 overflow-y-auto p-8 space-y-8 scrollbar-hide">
         {messages.map((msg) => (
-          <div key={msg.id} className={`flex w-full ${msg.role === 'user' ? 'justify-end' : 'justify-start'} animate-fadeIn`}>
-             <div className={`flex items-start gap-3 max-w-[80%] ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
-                <div className={`rounded-2xl px-5 py-3 shadow-sm ${msg.role === 'user' ? 'bg-blue-600 text-white rounded-tr-none' : 'glass-dark text-gray-200 rounded-tl-none border border-white/10'}`}>
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed">{msg.text}</p>
+          msg.role === 'system' ? (
+            <div key={msg.id} className="flex justify-center animate-fadeIn py-4">
+                <div className="bg-blue-500/10 border border-blue-500/20 px-6 py-2 rounded-full flex items-center gap-3 shadow-inner">
+                    <div className="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></div>
+                    <span className="text-[10px] font-black text-blue-300 uppercase tracking-[0.2em]">{msg.text}</span>
                 </div>
-                {msg.role === 'model' && (
-                    <button onClick={() => toggleFlag(msg.id)} className={`p-2 rounded-full hover:bg-white/5 transition-all ${msg.flagged ? 'text-orange-400 bg-orange-400/10 border border-orange-400/20' : 'text-gray-600'}`}>
-                        <svg className="w-4 h-4" fill={msg.flagged ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 21v-8a2 2 0 0 1 .5-1.5c.5 0 1 .5 1.5.5s1-.5 1.5-.5a2 2 0 0 1 1.5.5c.5 0 1 .5 1.5.5s1-.5 1.5-.5a2 2 0 0 1 1.5.5c.5 0 1 .5 1.5.5s1-.5 1.5-.5a2 2 0 0 1 1.5.5 1.5-.5 1.5.5 1.5 1.5 0 0 1 .5 1.5v6c0 .5-.5 1-1 .5s-1 .5-1.5.5a2 2 0 0 0-1.5-.5c-.5 0-1 .5-1.5.5s-1-.5-1.5-.5a2 2 0 0 0-1.5.5c-.5 0-1 .5-1.5.5s-1-.5-1.5-.5a2 2 0 0 0-1.5.5c-.5 0-1 .5-1.5.5V5" /></svg>
-                    </button>
-                )}
             </div>
-          </div>
+          ) : (
+            <div key={msg.id} className={`flex w-full ${msg.role === 'user' ? 'justify-end' : 'justify-start'} animate-fadeIn`}>
+                <div className={`flex items-start gap-3 max-w-[80%] ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
+                    <div className={`rounded-2xl px-5 py-3 shadow-sm ${msg.role === 'user' ? 'bg-blue-600 text-white rounded-tr-none' : 'glass-dark text-gray-200 rounded-tl-none border border-white/10'}`}>
+                        <p className="whitespace-pre-wrap text-sm leading-relaxed">{msg.text}</p>
+                    </div>
+                    {msg.role === 'model' && (
+                        <button onClick={() => toggleFlag(msg.id)} className={`p-2 rounded-full hover:bg-white/5 transition-all ${msg.flagged ? 'text-orange-400 bg-orange-400/10 border border-orange-400/20' : 'text-gray-600'}`}>
+                            <svg className="w-4 h-4" fill={msg.flagged ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 21v-8a2 2 0 0 1 .5-1.5c.5 0 1 .5 1.5.5s1-.5 1.5-.5a2 2 0 0 1 1.5.5c.5 0 1 .5 1.5.5s1-.5 1.5-.5a2 2 0 0 1 1.5.5c.5 0 1 .5 1.5.5s1-.5 1.5-.5a2 2 0 0 1 1.5.5 1.5-.5 1.5.5 1.5 1.5 0 0 1 .5 1.5v6c0 .5-.5 1-1 .5s-1 .5-1.5.5a2 2 0 0 0-1.5-.5c-.5 0-1 .5-1.5.5s-1-.5-1.5-.5a2 2 0 0 0-1.5.5c-.5 0-1 .5-1.5.5s-1-.5-1.5-.5a2 2 0 0 0-1.5.5c-.5 0-1 .5-1.5.5V5" /></svg>
+                        </button>
+                    )}
+                </div>
+            </div>
+          )
         ))}
         {liveInputTranscript && (
             <div className="flex justify-end opacity-50"><div className="max-w-[70%] rounded-2xl px-5 py-3 glass text-white text-sm italic">{liveInputTranscript}</div></div>
@@ -324,25 +487,33 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                 <div className="flex flex-col gap-3 py-2">
                     <div className="flex items-center justify-center gap-8 text-gray-400">
                         <div className="flex flex-col items-center gap-1.5">
-                           <div className={`w-3.5 h-3.5 rounded-full transition-all duration-200 ${isUserSpeaking ? 'bg-blue-500 scale-125 shadow-[0_0_15px_rgba(59,130,246,0.8)]' : 'bg-gray-700'}`}></div>
+                           <div className={`w-3.5 h-3.5 rounded-full transition-all duration-200 ${isUserSpeaking ? 'bg-blue-500 scale-125 shadow-[0_0_15px_rgba(59,130,246,0.8)]' : (voiceStatus === 'connected' ? 'bg-green-500/40' : 'bg-gray-700')}`}></div>
                            <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${isUserSpeaking ? 'text-blue-400' : 'text-gray-600'}`}>You</span>
                         </div>
-                        <span className="text-[11px] font-black uppercase tracking-widest text-white/40 bg-white/5 px-4 py-1 rounded-full border border-white/5">
-                            {isUserSpeaking ? "Streaming Mic..." : isAgentSpeaking ? "AI Speaking..." : "Session Active"}
-                        </span>
+                        <div className="flex flex-col items-center gap-1">
+                            <div className={`flex items-center gap-2 px-4 py-1 rounded-full ${voiceStatus === 'paused' ? 'bg-yellow-500/10 border-yellow-500/20' : 'bg-blue-500/10 border-blue-500/20'} relative group`}>
+                                {voiceStatus === 'connected' && <div className="absolute inset-0 bg-blue-400/20 blur-md rounded-full animate-pulse group-hover:bg-blue-400/30 transition-all"></div>}
+                                <div className={`w-2 h-2 rounded-full ${voiceStatus === 'connected' ? 'bg-blue-500 animate-pulse' : 'bg-yellow-500'} relative z-10`}></div>
+                                <span className={`text-[11px] font-black uppercase tracking-widest ${voiceStatus === 'connected' ? 'text-blue-400' : 'text-yellow-400'} relative z-10`}>
+                                    {voiceStatus === 'paused' ? 'SESSION PAUSED' : 'LIVE SESSION'}
+                                </span>
+                            </div>
+                            <span className="text-[9px] text-white/30 font-black uppercase tracking-widest mt-1">
+                                {voiceStatus === 'paused' ? "Click 'Resume' to continue..." : "Speak now to start your discovery..."}
+                            </span>
+                        </div>
                         <div className="flex flex-col items-center gap-1.5">
-                           <div className={`w-3.5 h-3.5 rounded-full transition-all duration-200 ${isAgentSpeaking ? 'bg-indigo-500 scale-125 shadow-[0_0_15px_rgba(99,102,241,0.8)]' : 'bg-gray-700'}`}></div>
+                           <div className={`w-3.5 h-3.5 rounded-full transition-all duration-200 ${isAgentSpeaking ? 'bg-indigo-500 scale-125 shadow-[0_0_15px_rgba(99,102,241,0.8)]' : (voiceStatus === 'connected' ? 'bg-indigo-500/20' : 'bg-gray-700')}`}></div>
                            <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${isAgentSpeaking ? 'text-indigo-400' : 'text-gray-600'}`}>Agent</span>
                         </div>
                     </div>
                     
-                    {/* Visual Mic Level Indicator - Restored and Enhanced */}
                     <div className="px-6 mt-2">
                         <div className="flex items-center gap-3">
                            <svg className="w-3 h-3 text-gray-500 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clipRule="evenodd"></path></svg>
                            <div className="h-1.5 flex-1 bg-white/5 rounded-full overflow-hidden flex items-center border border-white/5">
                                <div 
-                                   className="h-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 transition-all duration-75 shadow-[0_0_15px_rgba(59,130,246,0.6)]" 
+                                   className="h-full bg-gradient-to-r from-blue-600 via-indigo-500 to-purple-500 transition-all duration-75 shadow-[0_0_15px_rgba(59,130,246,0.6)]" 
                                    style={{ width: `${userMicLevel}%` }}
                                ></div>
                            </div>

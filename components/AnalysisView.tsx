@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { FeedbackResult, Message, SimulationConfig, MEDDPICStatus } from '../types';
 import { generateFeedback } from '../services/geminiService';
@@ -19,7 +18,11 @@ const SALES_QUOTES = [
   { text: "You don't close a sale; you open a relationship if you want to build a long-term, successful enterprise.", author: "Patricia Fripp" },
   { text: "Expect the best. Prepare for the worst. Capitalize on what comes.", author: "Zig Ziglar" },
   { text: "High-level of sales success is only possible when you believe in your product.", author: "Brian Tracy" },
-  { text: "Every sale has five basic obstacles: no need, no money, no hurry, no desire, no trust.", author: "Zig Ziglar" }
+  { text: "Every sale has five basic obstacles: no need, no money, no hurry, no desire, no trust.", author: "Zig Ziglar" },
+  { text: "Customer service shouldn't just be a department, it should be the entire company.", author: "Tony Hsieh" },
+  { text: "The customer doesn't care how much you know until they know how much you care.", author: "Damon Richards" },
+  { text: "We don't want to push our ideas on to customers, we simply want to make what they want.", author: "Laura Ashley" },
+  { text: "If you work just for money, you'll never make it, but if you love what you're doing and you always put the customer first, success will be yours.", author: "Ray Kroc" }
 ];
 
 const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart }) => {
@@ -34,7 +37,7 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart
     if (loading) {
       const interval = setInterval(() => {
         setQuoteIndex((prev) => (prev + 1) % SALES_QUOTES.length);
-      }, 4000);
+      }, 7000); // Increased from 4000 to 7000 for better readability
       return () => clearInterval(interval);
     }
   }, [loading]);
@@ -148,7 +151,7 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart
           <div className="glass p-8 rounded-3xl border border-green-500/10">
             <h3 className="text-xs font-black text-green-400 mb-6 uppercase tracking-widest flex items-center gap-2">
               <div className="w-1.5 h-1.5 rounded-full bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.8)]"></div>
-              Wins & Closing Successes
+              Wins & Discovery Successes
             </h3>
             <ul className="space-y-4">
               {feedback.strengths.map((s, i) => (
@@ -183,12 +186,12 @@ const AnalysisView: React.FC<AnalysisViewProps> = ({ messages, config, onRestart
           </p>
         </div>
 
-        {/* MEDDPIC Qualification */}
+        {/* MEDDPICC Qualification */}
         {feedback.meddpicAnalysis && (
           <div className="glass rounded-3xl border border-white/10 overflow-hidden shadow-2xl transition-all">
              <button onClick={() => setShowMeddpic(!showMeddpic)} className="w-full flex items-center justify-between p-8 hover:bg-white/5 transition-all text-left">
                  <div className="flex items-center gap-4">
-                    <h3 className="text-lg font-black text-white uppercase tracking-tighter">MEDDPIC Scorecard</h3>
+                    <h3 className="text-lg font-black text-white uppercase tracking-tighter">MEDDPICC Scorecard</h3>
                     <span className="text-[10px] bg-blue-500/20 text-blue-400 border border-blue-500/30 px-2 py-0.5 rounded uppercase font-black">Detailed Analysis</span>
                  </div>
                  <svg className={`w-6 h-6 text-gray-500 transition-transform ${showMeddpic ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M19 9l-7 7-7-7" /></svg>

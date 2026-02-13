@@ -11,22 +11,26 @@ export interface ICPConfig {
   companyType: string;
   industry: string;
   painPoints: string;
-  tone: string; // e.g., "Skeptical", "Busy", "Curious"
-  voice: string; // 'Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr'
-  accent?: string; // e.g., "Indian", "British", "New York"
+  tone: string; 
+  voice: string; 
+  accent?: string;
+  // New fields for Distilled Knowledge
+  lexicon?: string[]; // Actual words/phrases used in Zoom transcripts
+  objectionLibrary?: string[]; // Real-world pushbacks encountered
+  successPath?: string; // How they typically agree to a next step
 }
 
 export interface ProductConfig {
   name: string;
   description: string;
   valueProposition: string;
-  gtmMessaging: string; // Go-to-market messaging details
+  gtmMessaging: string;
 }
 
 export interface SimulationConfig {
   icp: ICPConfig;
   product: ProductConfig;
-  transcripts: string; // Sample discovery call transcripts
+  transcripts: string;
 }
 
 export interface Message {
@@ -40,7 +44,7 @@ export interface Message {
 export interface MEDDPICStatus {
   status: string;
   comment: string;
-  evidence?: string; // Specific quote from the transcript
+  evidence?: string;
 }
 
 export interface MEDDPICAnalysis {
