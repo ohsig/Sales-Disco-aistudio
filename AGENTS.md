@@ -24,6 +24,7 @@
 | **Build Tool** | Vite 6 |
 | **AI Integration** | Google Gemini AI (`@google/genai`) |
 | **Styling** | Tailwind CSS (via CDN in index.html) |
+| **Testing** | Vitest + React Testing Library |
 | **Package Manager** | npm |
 
 ---
@@ -43,11 +44,17 @@ Sales-Disco/
 ├── services/
 │   ├── geminiService.ts       # All Gemini AI integration (chat, live voice, feedback)
 │   └── presets.ts             # Pre-configured ICP personas (16+ profiles)
+├── src/__tests__/             # Unit tests
+│   ├── setup.ts               # Test setup and mocks
+│   ├── App.test.tsx           # App component smoke tests
+│   ├── geminiService.test.ts  # Service module export tests
+│   └── presets.test.ts        # ICP configuration validation tests
 ├── icp_profiles/              # Detailed markdown profiles for each persona (reference docs)
 │   └── *.md                   # Individual ICP documentation files
 ├── package.json               # Dependencies and scripts
 ├── tsconfig.json              # TypeScript configuration
 ├── vite.config.ts             # Vite build configuration
+├── vitest.config.ts           # Vitest test configuration
 └── .env.local                 # Environment variables (GEMINI_API_KEY)
 ```
 
@@ -132,6 +139,12 @@ npm run build
 
 # Preview production build
 npm run preview
+
+# Run tests once
+npm run test
+
+# Run tests in watch mode
+npm run test:watch
 ```
 
 ### Environment Setup
@@ -147,6 +160,23 @@ The API key is injected via Vite's `define` config as `process.env.API_KEY`.
 ---
 
 ## Coding Conventions
+
+### Documentation Requirements
+**All changes to the codebase must be documented in AGENTS.md.** This includes:
+- New files or directories added to the project
+- New dependencies or dev dependencies
+- New npm scripts
+- Changes to the tech stack
+- New features or capabilities
+- Configuration changes
+- Updates to build/test/deploy processes
+
+When completing any task, update the relevant sections:
+- **Tech Stack** - New technologies or tools
+- **Project Structure** - New files or directories
+- **Build & Development** - New commands or environment variables
+- **Key Files** - New important files or significant changes to existing ones
+- **Quick Reference** - New common tasks
 
 ### TypeScript
 - Functional components with React hooks
@@ -207,15 +237,51 @@ responseSchema: { /* FeedbackResult schema */ }
 
 ---
 
+## Testing
+
+### Framework
+- **Vitest** - Fast unit test runner compatible with Vite
+- **React Testing Library** - Component testing utilities
+- **jsdom** - Browser environment simulation
+
+### Test Structure
+Tests are located in `src/__tests__/` with `.test.ts` or `.test.tsx` extensions.
+
+| File | Tests | Purpose |
+|------|-------|---------|
+| `App.test.tsx` | 5 | Smoke tests, branding, initial phase |
+| `geminiService.test.ts` | 12 | Module exports, audio utility functions |
+| `presets.test.ts` | 160 | ICP configuration validation |
+
+### Running Tests
+```bash
+npm run test        # Run all tests once
+npm run test:watch  # Watch mode for development
+```
+
+### Writing New Tests
+1. Create test files in `src/__tests__/` with `.test.ts` or `.test.tsx` extension
+2. Import from `vitest` for test utilities: `describe`, `it`, `expect`, `vi`
+3. Import from `@testing-library/react` for component testing: `render`, `screen`
+4. Mock external services (Gemini API) to avoid network calls
+
+### Test Setup
+The `src/__tests__/setup.ts` file provides:
+- `@testing-library/jest-dom` matchers
+- Mock `process.env.API_KEY` and `GEMINI_API_KEY`
+- Mock `AudioContext` for voice-related code
+- Mock `navigator.mediaDevices.getUserMedia`
+
+---
+
 ## Known Limitations & Improvement Areas
 
 1. **No Persistent Storage**: Sessions are not saved; history is lost on refresh
-2. **No Unit Tests**: Testing framework not yet implemented
-3. **No Export Feature**: Cannot export transcripts or feedback
-4. **Single Product Focus**: Currently hardcoded to Immuta product info
-5. **Voice Mode Stability**: WebSocket connections may need reconnection handling
-6. **Mobile Responsiveness**: Desktop-optimized, limited mobile testing
-7. **ICP Profile Loading**: Markdown files in `icp_profiles/` are reference only, not dynamically loaded
+2. **No Export Feature**: Cannot export transcripts or feedback
+3. **Single Product Focus**: Currently hardcoded to Immuta product info
+4. **Voice Mode Stability**: WebSocket connections may need reconnection handling
+5. **Mobile Responsiveness**: Desktop-optimized, limited mobile testing
+6. **ICP Profile Loading**: Markdown files in `icp_profiles/` are reference only, not dynamically loaded
 
 ---
 
@@ -248,6 +314,8 @@ responseSchema: { /* FeedbackResult schema */ }
 | Update product info | `App.tsx` `PRODUCT_INFO` constant |
 | Adjust voice selection | `components/SetupForm.tsx` voice select options |
 | Change app phases | `types.ts` `AppMode` enum |
+| Add new tests | `src/__tests__/*.test.ts(x)` |
+| Configure test mocks | `src/__tests__/setup.ts` |
 
 ---
 
