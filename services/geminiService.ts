@@ -5,6 +5,7 @@ import { SimulationConfig, Message, FeedbackResult } from "../types";
 const SALES_MODEL = 'gemini-3-flash-preview'; 
 const FEEDBACK_MODEL = 'gemini-3-pro-preview'; 
 const LIVE_MODEL = 'gemini-2.5-flash-native-audio-preview-12-2025';
+const SUMMARY_MODEL = 'gemini-2.0-flash';
 
 const getRandomBehavior = (): string => {
   const roll = Math.random();
@@ -182,4 +183,50 @@ export function createBlob(data: Float32Array): Blob {
   const int16 = new Int16Array(l);
   for (let i = 0; i < l; i++) { int16[i] = data[i] * 32768; }
   return { data: encode(new Uint8Array(int16.buffer)), mimeType: 'audio/pcm;rate=16000' };
+}
+
+export async function summarizeConversation(messages: Message[], config: SimulationConfig): Promise<string> {
+  const validMessages = messages.filter(m => m.role !== 'system' && m.text.trim().length > 0);
+  
+  if (validMessages.length === 0) {
+    return '';
+  }
+
+  const transcript = validMessages
+    .map(m => `${m.role === 'user' ? 'AE' : config.icp.name}: ${m.text}`)
+    .join('\n');
+
+  // For short conversations, just return the transcript directly
+  if (validMessages.length <= 6) {
+    return transcript;
+  }
+
+  // For longer conversations, use AI to summarize while preserving key context
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  
+  const prompt = `Summarize this sales discovery conversation in a way that preserves:
+1. Key pain points mentioned by the prospect
+2. Any objections raised and how they were addressed
+3. The current topic being discussed
+4. The tone and rapport level established
+
+Keep the summary concise but include specific details mentioned. Use present tense.
+
+TRANSCRIPT:
+${transcript}
+
+SUMMARY:`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: SUMMARY_MODEL,
+      contents: prompt,
+      config: { temperature: 0.3 }
+    });
+    return response.text || transcript;
+  } catch (error) {
+    // If summarization fails, fall back to raw transcript
+    console.error('Summarization failed, using raw transcript:', error);
+    return transcript;
+  }
 }

@@ -1,15 +1,22 @@
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Message, SimulationConfig } from '../types';
-import { createSimulationChat, sendMessageToAgent, connectToLiveSession, createBlob, decodeAudioData, decode } from '../services/geminiService';
+import { createSimulationChat, sendMessageToAgent, connectToLiveSession, createBlob, decodeAudioData, decode, summarizeConversation } from '../services/geminiService';
 import { Chat, LiveServerMessage } from '@google/genai';
+import { SessionTimer, SessionState, SESSION_LIMIT, WARNING_TIME, formatRemainingTime } from '../services/sessionManager';
 
 interface ChatInterfaceProps {
   config: SimulationConfig;
   onEndSession: (messages: Message[]) => void;
 }
 
-type VoiceStatus = 'disconnected' | 'connecting' | 'connected' | 'error' | 'paused';
+type VoiceStatus = 'disconnected' | 'connecting' | 'connected' | 'error' | 'paused' | 'reconnecting';
+
+interface SessionNotification {
+  type: 'warning' | 'refreshed' | 'error';
+  message: string;
+  visible: boolean;
+}
 
 const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60);
@@ -32,6 +39,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
   const [isAgentSpeaking, setIsAgentSpeaking] = useState(false);
   const [userMicLevel, setUserMicLevel] = useState(0);
   const [sessionTime, setSessionTime] = useState(0);
+  const [sessionState, setSessionState] = useState<SessionState | null>(null);
+  const [notification, setNotification] = useState<SessionNotification | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const inputAudioContextRef = useRef<AudioContext | null>(null);
@@ -41,12 +50,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
   const nextStartTimeRef = useRef<number>(0);
   const sourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
   const sessionPromiseRef = useRef<Promise<any> | null>(null);
-  const timerIntervalRef = useRef<number | null>(null);
+  const sessionTimerRef = useRef<SessionTimer | null>(null);
+  const isReconnectingRef = useRef<boolean>(false);
 
   const [liveInputTranscript, setLiveInputTranscript] = useState('');
   const [liveOutputTranscript, setLiveOutputTranscript] = useState('');
   const liveInputRef = useRef('');
   const liveOutputRef = useRef('');
+
+  const showNotification = useCallback((type: SessionNotification['type'], message: string, duration = 4000) => {
+    setNotification({ type, message, visible: true });
+    setTimeout(() => setNotification(prev => prev ? { ...prev, visible: false } : null), duration);
+  }, []);
 
   useEffect(() => { messagesRef.current = messages; }, [messages]);
 
@@ -57,16 +72,97 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
     }
   }, [isVoiceMode, chatSession, config, showModeSelect, showAudioCheck]);
 
-  // Timer logic for voice session
-  useEffect(() => {
-    if (voiceStatus === 'connected' && isVoiceMode) {
-        timerIntervalRef.current = window.setInterval(() => {
-            setSessionTime(prev => prev + 1);
-        }, 1000);
-    } else {
-        if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+  // Seamless reconnection function
+  const performSeamlessReconnect = useCallback(async () => {
+    if (isReconnectingRef.current) return;
+    isReconnectingRef.current = true;
+    
+    setVoiceStatus('reconnecting');
+    
+    // Commit any pending transcripts before reconnecting
+    commitTranscripts();
+    
+    // Close current session gracefully
+    if (sessionPromiseRef.current) {
+      try {
+        const session = await sessionPromiseRef.current;
+        session?.close();
+      } catch (e) { /* ignore */ }
+      sessionPromiseRef.current = null;
     }
-    return () => { if (timerIntervalRef.current) clearInterval(timerIntervalRef.current); };
+
+    // Stop current audio sources
+    sourcesRef.current.forEach(source => {
+      try { source.stop(); } catch(e) {}
+    });
+    sourcesRef.current.clear();
+    setIsAgentSpeaking(false);
+    nextStartTimeRef.current = 0;
+
+    // Generate summary for context preservation
+    const summary = await summarizeConversation(messagesRef.current, config);
+    
+    // Reset session timer for new session
+    if (sessionTimerRef.current) {
+      sessionTimerRef.current.reset();
+      sessionTimerRef.current.incrementReconnectAttempts();
+    }
+
+    // Start new session with context
+    try {
+      await startVoiceSessionInternal(summary);
+      showNotification('refreshed', 'Session refreshed - conversation continues');
+      isReconnectingRef.current = false;
+    } catch (error) {
+      console.error('Reconnection failed:', error);
+      isReconnectingRef.current = false;
+      
+      if (sessionTimerRef.current?.canRetry()) {
+        // Retry reconnection
+        setTimeout(() => performSeamlessReconnect(), 2000);
+      } else {
+        // Fall back to text mode after max retries
+        showNotification('error', 'Voice connection lost - switching to text mode');
+        setVoiceStatus('disconnected');
+        setIsVoiceMode(false);
+      }
+    }
+  }, [config, showNotification]);
+
+  // Initialize session timer with callbacks
+  useEffect(() => {
+    if (!sessionTimerRef.current) {
+      sessionTimerRef.current = new SessionTimer({
+        onTick: (state) => {
+          setSessionTime(state.elapsedTime);
+          setSessionState(state);
+        },
+        onWarning: () => {
+          showNotification('warning', 'Session refreshing in 30 seconds...');
+        },
+        onReconnectStart: () => {
+          performSeamlessReconnect();
+        },
+        onReconnectSuccess: () => {
+          showNotification('refreshed', 'Session refreshed');
+        },
+        onReconnectFailed: () => {
+          showNotification('error', 'Reconnection failed');
+        },
+      });
+    }
+    return () => {
+      sessionTimerRef.current?.stop();
+    };
+  }, [showNotification, performSeamlessReconnect]);
+
+  // Start/stop timer based on voice status
+  useEffect(() => {
+    if (voiceStatus === 'connected' && isVoiceMode && !isReconnectingRef.current) {
+      sessionTimerRef.current?.start();
+    } else if (voiceStatus !== 'connected' && voiceStatus !== 'reconnecting') {
+      sessionTimerRef.current?.stop();
+    }
   }, [voiceStatus, isVoiceMode]);
 
   // Handle Voice Connection Notification
@@ -128,18 +224,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
       }
   };
 
-  const startVoiceSession = async () => {
-    setIsVoiceMode(true);
-    setShowAudioCheck(false);
-    setVoiceStatus('connecting');
-    setConnectionError(null);
-    
-    // Generate context summary if this is a reconnection
-    const historySummary = messagesRef.current
-        .filter(m => m.role !== 'system')
-        .map(m => `${m.role === 'user' ? 'AE' : config.icp.name}: ${m.text}`)
-        .join('\n');
-
+  // Internal function that handles the actual voice session connection
+  const startVoiceSessionInternal = async (historySummary?: string) => {
     try {
         let inputCtx = inputAudioContextRef.current;
         if (!inputCtx || inputCtx.state === 'closed') {
@@ -224,11 +310,46 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                 }
             },
             onclose: () => {
-                setVoiceStatus('paused');
+                // Only show paused if not in the middle of a reconnect
+                if (!isReconnectingRef.current) {
+                    setVoiceStatus('paused');
+                }
                 commitTranscripts();
             },
-            onerror: () => setVoiceStatus('error')
+            onerror: () => {
+                if (!isReconnectingRef.current) {
+                    setVoiceStatus('error');
+                }
+            }
         }, historySummary);
+    } catch (err) {
+        console.error("Voice start failed", err);
+        throw err;
+    }
+  };
+
+  const startVoiceSession = async () => {
+    setIsVoiceMode(true);
+    setShowAudioCheck(false);
+    setVoiceStatus('connecting');
+    setConnectionError(null);
+    
+    // Generate context summary if this is a manual resume (not first start)
+    const historySummary = messagesRef.current.length > 0
+        ? messagesRef.current
+            .filter(m => m.role !== 'system')
+            .map(m => `${m.role === 'user' ? 'AE' : config.icp.name}: ${m.text}`)
+            .join('\n')
+        : undefined;
+
+    // Reset session timer for new session
+    if (sessionTimerRef.current) {
+      sessionTimerRef.current.reset();
+      sessionTimerRef.current.resetReconnectAttempts();
+    }
+
+    try {
+        await startVoiceSessionInternal(historySummary);
     } catch (err) { 
         console.error("Voice start failed", err);
         disconnectVoice(); 
@@ -249,7 +370,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
   const disconnectVoice = () => {
       if (micRafRef.current) cancelAnimationFrame(micRafRef.current);
       analyserRef.current = null;
-      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+      
+      // Stop session timer
+      sessionTimerRef.current?.stop();
 
       if (sessionPromiseRef.current) {
         sessionPromiseRef.current.then(session => {
@@ -283,7 +406,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
       setIsAgentSpeaking(false);
       setUserMicLevel(0);
       setSessionTime(0);
+      setSessionState(null);
       nextStartTimeRef.current = 0;
+      isReconnectingRef.current = false;
   };
 
   const handleSend = async () => {
@@ -386,6 +511,35 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
           </div>
       )}
 
+      {voiceStatus === 'reconnecting' && (
+          <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+              <div className="flex flex-col items-center gap-4">
+                  <div className="w-12 h-12 border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin"></div>
+                  <p className="text-indigo-400 font-black uppercase tracking-widest text-xs">Refreshing Session...</p>
+                  <p className="text-gray-500 text-xs">Preserving conversation context</p>
+              </div>
+          </div>
+      )}
+
+      {notification && notification.visible && (
+          <div className={`absolute top-24 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-full shadow-lg animate-fadeIn flex items-center gap-3 ${
+            notification.type === 'warning' ? 'bg-yellow-500/20 border border-yellow-500/30 text-yellow-300' :
+            notification.type === 'refreshed' ? 'bg-green-500/20 border border-green-500/30 text-green-300' :
+            'bg-red-500/20 border border-red-500/30 text-red-300'
+          }`}>
+              {notification.type === 'warning' && (
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+              )}
+              {notification.type === 'refreshed' && (
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path></svg>
+              )}
+              {notification.type === 'error' && (
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+              )}
+              <span className="text-xs font-bold uppercase tracking-widest">{notification.message}</span>
+          </div>
+      )}
+
       {voiceStatus === 'paused' && (
           <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-md animate-fadeIn">
               <div className="glass p-10 rounded-3xl shadow-2xl max-w-sm w-full text-center space-y-6">
@@ -431,12 +585,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
         </div>
         <div className="flex items-center gap-4">
             {isVoiceMode && (
-                <div className="flex items-center gap-3 px-4 py-1.5 rounded-full border border-white/10 bg-white/5">
-                    <div className={`w-2 h-2 rounded-full ${voiceStatus === 'connected' ? (isUserSpeaking ? 'bg-blue-400 shadow-[0_0_10px_rgba(96,165,250,1)]' : 'bg-green-500 animate-pulse') : 'bg-yellow-500'}`}></div>
+                <div className={`flex items-center gap-3 px-4 py-1.5 rounded-full border ${sessionState?.phase === 'warning' ? 'border-yellow-500/30 bg-yellow-500/10' : 'border-white/10 bg-white/5'}`}>
+                    <div className={`w-2 h-2 rounded-full ${voiceStatus === 'connected' ? (isUserSpeaking ? 'bg-blue-400 shadow-[0_0_10px_rgba(96,165,250,1)]' : 'bg-green-500 animate-pulse') : voiceStatus === 'reconnecting' ? 'bg-indigo-500 animate-pulse' : 'bg-yellow-500'}`}></div>
                     <span className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">
-                        {voiceStatus === 'connected' ? (isUserSpeaking ? 'Listening' : isAgentSpeaking ? 'Speaking' : 'Call Connected') : (voiceStatus === 'paused' ? 'Paused' : 'Connecting')}
+                        {voiceStatus === 'connected' ? (isUserSpeaking ? 'Listening' : isAgentSpeaking ? 'Speaking' : 'Call Connected') : voiceStatus === 'reconnecting' ? 'Refreshing' : (voiceStatus === 'paused' ? 'Paused' : 'Connecting')}
                     </span>
-                    <span className="text-[10px] font-mono text-white/40 border-l border-white/10 pl-3">{formatTime(sessionTime)}</span>
+                    <span className={`text-[10px] font-mono border-l border-white/10 pl-3 ${sessionState?.phase === 'warning' ? 'text-yellow-400 font-bold' : 'text-white/40'}`}>
+                        {sessionState?.phase === 'warning' ? formatRemainingTime(sessionState.remainingTime) : formatTime(sessionTime)}
+                    </span>
+                    {sessionState?.phase === 'warning' && (
+                        <span className="text-[9px] text-yellow-500 font-bold uppercase">remaining</span>
+                    )}
                 </div>
             )}
             <button onClick={handleEndSession} className="px-5 py-2 bg-red-500/10 text-red-400 border border-red-500/20 rounded-full hover:bg-red-500/20 text-[11px] font-black uppercase tracking-widest transition-all">
