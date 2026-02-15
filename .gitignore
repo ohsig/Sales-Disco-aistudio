@@ -22,9 +22,3 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-
-# Feedback loop data (local)
-data/feedback/human/*.json
-data/feedback/automated/*.json
-data/profiles/*.json
-!data/**/.gitkeep
