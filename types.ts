@@ -14,10 +14,10 @@ export interface ICPConfig {
   tone: string; 
   voice: string; 
   accent?: string;
-  // New fields for Distilled Knowledge
-  lexicon?: string[]; // Actual words/phrases used in Zoom transcripts
-  objectionLibrary?: string[]; // Real-world pushbacks encountered
-  successPath?: string; // How they typically agree to a next step
+  detailedContext?: string; // High-fidelity profile content from MD files
+  lexicon?: string[]; 
+  objectionLibrary?: string[]; 
+  successPath?: string; 
 }
 
 export interface ProductConfig {
@@ -41,21 +41,21 @@ export interface Message {
   flagged?: boolean;
 }
 
-export interface MEDDPICStatus {
+export interface MEDDPICCStatus {
   status: string;
   comment: string;
   evidence?: string;
 }
 
-export interface MEDDPICAnalysis {
-  metrics: MEDDPICStatus;
-  economicBuyer: MEDDPICStatus;
-  decisionCriteria: MEDDPICStatus;
-  decisionProcess: MEDDPICStatus;
-  paperProcess: MEDDPICStatus;
-  implicatePain: MEDDPICStatus;
-  champion: MEDDPICStatus;
-  competition: MEDDPICStatus;
+export interface MEDDPICCAnalysis {
+  metrics: MEDDPICCStatus;
+  economicBuyer: MEDDPICCStatus;
+  decisionCriteria: MEDDPICCStatus;
+  decisionProcess: MEDDPICCStatus;
+  paperProcess: MEDDPICCStatus;
+  implicatePain: MEDDPICCStatus;
+  champion: MEDDPICCStatus;
+  competition: MEDDPICCStatus;
 }
 
 export interface FeedbackResult {
@@ -65,5 +65,5 @@ export interface FeedbackResult {
   strengths: string[];
   weaknesses: string[];
   coachingTips: string;
-  meddpicAnalysis?: MEDDPICAnalysis;
+  meddpicAnalysis?: MEDDPICCAnalysis;
 }

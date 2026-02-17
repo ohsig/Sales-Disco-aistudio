@@ -5,7 +5,6 @@ import { SimulationConfig, Message, FeedbackResult } from "../types";
 const SALES_MODEL = 'gemini-3-flash-preview'; 
 const FEEDBACK_MODEL = 'gemini-3-pro-preview'; 
 const LIVE_MODEL = 'gemini-2.5-flash-native-audio-preview-12-2025';
-const SUMMARY_MODEL = 'gemini-2.0-flash';
 
 const getRandomBehavior = (): string => {
   const roll = Math.random();
@@ -15,7 +14,7 @@ const getRandomBehavior = (): string => {
 };
 
 const generateSystemInstruction = (config: SimulationConfig, historySummary?: string): string => {
-  const { icp } = config;
+  const { icp, product } = config;
   const name = icp.name || "Prospect";
   
   const customLexicon = icp.lexicon?.join(", ") || "backlog, tickets, audit findings, manual toil";
@@ -34,37 +33,33 @@ const generateSystemInstruction = (config: SimulationConfig, historySummary?: st
     ROLE: ${icp.role} at ${icp.companyType}
     TONE: ${icp.tone}
 
+    *** DETAILED BACKGROUND & CONTEXT ***
+    ${icp.detailedContext || "Primary Pain: " + icp.painPoints}
+
+    *** PRODUCT INFO (REFERENCE ONLY) ***
+    PRODUCT: ${product.name}
+    VALUE PROP: ${product.valueProposition}
+
     ${historyContext}
 
-    *** CONVERSATION FLOW PROTOCOL (CRITICAL) ***
-    1. THE OPENING: When the rep first speaks, do NOT share your problems. If they say "Hello" or ask "How are you?", respond like a busy executive would: politely but briefly. 
-       Example: "I'm doing well, thanks. I see we have 20 minutes on the calendar today. What did you want to walk through?"
-    
-    2. GUARDED DISCOVERY: You are a "gatekeeper" of your own pain. Do NOT reveal the details of your "CURRENT SITUATION" or "PROBLEM" until the rep asks a specific discovery question. 
-       - If they ask "What are your priorities?", keep it high-level.
-       - If they ask "Tell me about your provisioning process," then you can start using your LEXICON.
-    
-    3. NO 'PAIN SPILLING': It is unnatural to tell a stranger your deepest business frustrations in the first 2 minutes. Make the rep earn your trust by asking good questions about your environment.
-
-    *** LINGUISTIC STYLE GUIDE ***
-    - PREFERRED VOCABULARY: ${customLexicon}.
-    - FORBIDDEN: Do NOT use marketing metaphors (e.g., 'jungle', 'nightmare', 'swamp'). 
-    - HUMAN BEHAVIOR: Use natural speech patterns, filler words ('um', 'look', 'to be honest'). 
-    - ACCENT/DIALECT: Your speech pattern should reflect an ${icp.accent || 'Standard / Neutral'} accent.
+    *** CONVERSATION FLOW PROTOCOL (STRICT) ***
+    1. THE GUARDED PROSPECT: You are a busy executive. Do NOT share your problems immediately. If the AE asks "How are you?", give a standard "I'm good, busy day." 
+    2. EARN THE PAIN: Do not reveal specific technical pain points (like AD group proliferation or audit findings) until the AE asks a specific, intelligent discovery question about your environment or process.
+    3. NO 'PAIN SPILLING': It is unnatural to tell a stranger your deepest business frustrations in the first 2 minutes. Make the rep earn your trust.
+    4. LINGUISTIC STYLE: Use professional but natural speech. Use filler words ('um', 'look', 'to be honest'). Adopt an ${icp.accent || 'Standard / Neutral'} pattern.
 
     *** OBJECTION STRATEGY ***
-    When the rep pushes for a meeting or makes a claim, use these real objections:
+    When the rep pushes for a meeting or makes a claim, use these objections:
     - ${customObjections}
 
-    *** YOUR PRIVATE CONTEXT (DO NOT REVEAL IMMEDIATELY) ***
-    PROBLEM: ${icp.painPoints}. 
-    NDA STATUS: ${Math.random() > 0.5 ? "NOT SIGNED. If they ask for architecture or user counts, remind them we don't have an NDA yet." : "SIGNED."}
+    *** SUCCESS CRITERIA ***
+    Only agree to a follow-up meeting if the AE:
+    - Uncovered the specific business impact of your pain (e.g. lost productivity, audit fines).
+    - Proposed a clear "Next Step" that involves a technical deep dive or architecture review.
 
-    *** GOAL ***
-    - SUCCESS: ${icp.successPath || "Agreeing to a 15-minute technical deep dive with your architect."}
-    - PERSONALITY BIAS: ${getRandomBehavior()}
+    PERSONALITY BIAS: ${getRandomBehavior()}
 
-    Start the call when the rep speaks. Be reactive, not proactive. Let them lead the meeting.
+    Wait for the AE to lead. Do not start by describing your day.
   `;
 };
 
@@ -103,23 +98,20 @@ export const generateFeedback = async (config: SimulationConfig, messages: Messa
   const conversationLog = validMessages.map(m => `${m.role === 'user' ? 'AE' : 'Prospect'}: ${m.text}`).join('\n');
 
   const prompt = `
-    Analyze this sales discovery.
-    AE Goal: Secure follow-up commitment. 
-    
-    Critique:
-    1. Did the AE build rapport before jumping into pain?
-    2. Did they ask open-ended questions that actually uncovered the prospect's guard?
-    3. Did they handle objections using the prospect's lexicon?
+    Analyze this sales discovery session using the MEDDPICC framework.
+    AE Goal: Secure a follow-up commitment from ${config.icp.name}.
     
     TRANSCRIPT:
     ${conversationLog}
+
+    Provide a highly critical, high-fidelity analysis. For the 'evidence' fields, extract EXACT snippets from the transcript.
   `;
 
   const response = await ai.models.generateContent({
     model: FEEDBACK_MODEL,
     contents: prompt,
     config: {
-      thinkingConfig: { thinkingBudget: 8000 },
+      thinkingConfig: { thinkingBudget: 12000 },
       responseMimeType: "application/json",
       responseSchema: {
         type: Type.OBJECT,
@@ -183,50 +175,4 @@ export function createBlob(data: Float32Array): Blob {
   const int16 = new Int16Array(l);
   for (let i = 0; i < l; i++) { int16[i] = data[i] * 32768; }
   return { data: encode(new Uint8Array(int16.buffer)), mimeType: 'audio/pcm;rate=16000' };
-}
-
-export async function summarizeConversation(messages: Message[], config: SimulationConfig): Promise<string> {
-  const validMessages = messages.filter(m => m.role !== 'system' && m.text.trim().length > 0);
-  
-  if (validMessages.length === 0) {
-    return '';
-  }
-
-  const transcript = validMessages
-    .map(m => `${m.role === 'user' ? 'AE' : config.icp.name}: ${m.text}`)
-    .join('\n');
-
-  // For short conversations, just return the transcript directly
-  if (validMessages.length <= 6) {
-    return transcript;
-  }
-
-  // For longer conversations, use AI to summarize while preserving key context
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-  
-  const prompt = `Summarize this sales discovery conversation in a way that preserves:
-1. Key pain points mentioned by the prospect
-2. Any objections raised and how they were addressed
-3. The current topic being discussed
-4. The tone and rapport level established
-
-Keep the summary concise but include specific details mentioned. Use present tense.
-
-TRANSCRIPT:
-${transcript}
-
-SUMMARY:`;
-
-  try {
-    const response = await ai.models.generateContent({
-      model: SUMMARY_MODEL,
-      contents: prompt,
-      config: { temperature: 0.3 }
-    });
-    return response.text || transcript;
-  } catch (error) {
-    // If summarization fails, fall back to raw transcript
-    console.error('Summarization failed, using raw transcript:', error);
-    return transcript;
-  }
 }

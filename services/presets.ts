@@ -18,6 +18,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Pharma / Life Sciences",
             painPoints: "New clinical trials are being delayed because it takes 3 weeks to get researchers access to the data. We're buried in manual group creation requests.",
             tone: "Professional, technically deep, and feeling the pressure from leadership.",
+            detailedContext: `Managing Snowflake and Databricks platforms. Responsible for enabling access for hundreds of researchers while maintaining strict HIPAA compliance. Key Pain: Combinatorial Explosion of AD Groups (350+ and growing). Business Impact: New data scientists wait 2-3 weeks to start work. Lost productivity estimated at $2M annually.`,
             lexicon: ["provisioning lag", "clinical research data", "manual group creation", "study start delay", "access tickets"],
             objectionLibrary: [
                 "We already have a process with IT and ServiceNow.",
@@ -38,6 +39,7 @@ export const PRESET_ICPS: PresetICP[] = [
             accent: "Indian",
             painPoints: "Auditors flagged us for 'over-provisioning'. Analysts who left 12 months ago still have transaction table access.",
             tone: "Risk-averse, precise, and worried about compliance findings.",
+            detailedContext: `Managing multi-petabyte customer and transaction data across Snowflake and Databricks. Strict PCI DSS 4.0 and GLBA compliance. Pain: 480+ Entra ID groups. SailPoint entitlement sprawl is unmanageable. Managers are overwhelmed by access reviews they don't understand.`,
             lexicon: ["OCC audit findings", "over-provisioning", "offboarding gaps", "regulatory finding", "least privilege"],
             objectionLibrary: [
                 "We use SailPoint for this already.",
@@ -58,6 +60,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Automotive / IoT",
             painPoints: "Connected vehicle project is stuck. Legal won't let us share EU telemetry with Detroit because we can't prove row-level masking.",
             tone: "Direct, innovative but frustrated by legal red tape.",
+            detailedContext: `Responsible for Connected Vehicle Data (GPS, trip history) subject to global privacy (GDPR, China PIPL). Pain: 350+ AD groups for regional data boundaries. Business Impact: GDPR violation risk (4% of revenue). Connected vehicle features delayed by data governance uncertainty.`,
             lexicon: ["telemetry data", "GDPR data residency", "row-level masking", "PII filtering", "Detroit R&D"],
             objectionLibrary: [
                 "Our current engineers just build custom views in SQL.",
@@ -78,6 +81,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Defense / Aerospace",
             painPoints: "Up for CMMC 2.0 Level 3. Need-to-know is manual. Foreign nationals might query ITAR tables.",
             tone: "Strict, security-first, and authoritative.",
+            detailedContext: `Managing CUI, ITAR, and EAR data in AWS GovCloud. CMMC 2.0 Level 2 compliance pressure. Pain: Strict 'Need to Know' enforcement is manual. Subcontractor onboarding takes months. Export control violations carry criminal penalties.`,
             lexicon: ["CMMC 2.0", "ITAR compliance", "need-to-know enforcement", "foreign national access", "attribute-based access"],
             objectionLibrary: [
                 "We prefer to keep everything on-prem.",
@@ -98,6 +102,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Financial Technology / Payments",
             painPoints: "Grew from 50 to 500 people. Everyone is AccountAdmin because it's faster. SOC 2 audit is going to be a nightmare.",
             tone: "Fast-paced, cloud-native, and stressed by growth.",
+            detailedContext: `Hypergrowth environment. Data org grew from 30 to 200+ in 2 years. Bank partners (OCC/FDIC) are demanding enterprise-grade governance. Pain: Everyone is over-provisioned to maintain velocity. SOC 2 evidence collection takes weeks.`,
             lexicon: ["hypergrowth", "SOC 2 compliance", "AccountAdmin sprawl", "startup chaos", "transaction data"],
             objectionLibrary: [
                 "We don't want to slow down our devs.",
@@ -118,6 +123,7 @@ export const PRESET_ICPS: PresetICP[] = [
             accent: "Indian",
             painPoints: "Onboarding seasonal analysts takes weeks. Permissions sync issues mean data scientists are idle during peak trade.",
             tone: "Pragmatic, high-pressure, and seasonal.",
+            detailedContext: `Managing Snowflake and Databricks multi-cloud. PCI DSS 4.0 and multi-region privacy (GDPR/CCPA). Pain: Seasonal worker onboarding (hundreds of analysts in Nov/Dec). 300+ AD groups across brands and regions. Provisioning delays are blocking holiday campaigns.`,
             lexicon: ["holiday peak", "seasonal onboarding", "provisioning sync", "analyst idle time", "manual SCIM sync"],
             objectionLibrary: [
                 "We have an IT freeze until January.",
@@ -138,6 +144,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Higher Education / Research",
             painPoints: "FERPA compliance across 20 decentralized schools. Faculty can't collaborate without hitting technical walls.",
             tone: "Collaborative but frustrated by silos.",
+            detailedContext: `Decentralized environment with 15-25 independent schools. Complex research data governance (IRB, Export Control, HIPAA). Pain: No institution-wide visibility into FERPA compliance. Research collaborations stalled by 'federated chaos'.`,
             lexicon: ["FERPA compliance", "research collaboration", "decentralized IT", "student record privacy", "academic silos"],
             objectionLibrary: [
                 "The individual schools won't give up control of their data.",
@@ -158,6 +165,7 @@ export const PRESET_ICPS: PresetICP[] = [
             accent: "Indian",
             painPoints: "ML experimentation stalled by COPPA. Legal review takes 2 weeks for every dataset.",
             tone: "Data-driven, high-velocity, and experimentation-focused.",
+            detailedContext: `Data volume exabyte-scale. Focused on personalization and recommendations. Pain: 250+ AD groups. COPPA requires strict isolation of kids' profiles. Content licensing restricts data access by territory (studio rights). Data scientists wait 2 weeks for every new dataset.`,
             lexicon: ["COPPA compliance", "ML experimentation", "legal review bottleneck", "recommendation engine", "feature store"],
             objectionLibrary: [
                 "Our ML engineers will just mask the data in their notebooks.",
@@ -178,6 +186,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "State Government",
             painPoints: "Cross-agency sharing is paralyzed. CJIS requirements prevent sharing records between Health and Justice.",
             tone: "Bureaucratic but mission-driven.",
+            detailedContext: `Managing cross-agency data (HHS, Labor, Justice, Revenue). Strict CJIS and IRS Pub 1075 (FTI) compliance. Pain: Data sharing paralysis. Legal/technical barriers to integrated citizen services. Small IT staff managing massive multi-agency complexity.`,
             lexicon: ["CJIS requirements", "cross-agency sharing", "integrated citizen services", "inter-agency MOUs", "data silos"],
             objectionLibrary: [
                 "The legal MOUs are the problem, not the tech.",
@@ -198,6 +207,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Telecommunications",
             painPoints: "CPNI compliance for cell tower logs is a nightmare. Managing usage data access manually is failing audits.",
             tone: "Highly regulated and scale-focused.",
+            detailedContext: `Multi-petabyte environment with real-time network data. Pain: 450+ AD groups across brands and regions. CPNI (Customer Proprietary Network Information) compliance is existential. Location data sensitivity is a high privacy concern. Marketing analytics delayed by CPNI authorization bottlenecks.`,
             lexicon: ["CPNI compliance", "cell tower logs", "usage record privacy", "regulatory finding", "audit prep"],
             objectionLibrary: [
                 "We have hundreds of millions of rows, the scale is too big.",
@@ -218,6 +228,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Insurance",
             painPoints: "Adjusters seeing claims in states where they aren't licensed. Major market conduct audit risk.",
             tone: "Risk-focused, traditional, and meticulous.",
+            detailedContext: `Managing policyholder and claims data across 50 states. Pain: 400+ AD groups. Claims adjusters must only see claims in states where licensed. Quarterly access reviews take 6 weeks. Risk: State insurance examination findings and potential license revocation.`,
             lexicon: ["state licensing", "market conduct exam", "adjuster territory", "claims privacy", "audit findings"],
             objectionLibrary: [
                 "Our legacy systems already handle territory logic.",
@@ -238,6 +249,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Healthcare",
             painPoints: "HIPAA 'Minimum Necessary' is just a slogan. Physicians see charts for facilities they don't visit.",
             tone: "Patient-centered, clinical, and strict.",
+            detailedContext: `Multi-hospital network with multi-petabyte clinical/research data. Pain: 500+ AD groups. HIPAA 'Minimum Necessary' enforcement is failing. Researchers wait 4 weeks for IRB-compliant data access. OCR audit risk from celebrity patient 'snooping'.`,
             lexicon: ["HIPAA minimum necessary", "patient chart privacy", "snooping prevention", "OCR audit risk", "clinical workflow"],
             objectionLibrary: [
                 "We just use Epic for everything.",
@@ -258,6 +270,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Sports & Entertainment",
             painPoints: "Can't strictly separate team scouting evaluations. Legal minefield with player tracking data.",
             tone: "Fast-paced, high-stakes, and focused on integrity.",
+            detailedContext: `Managing 30+ team competitive data environments. Pain: Team data separation is existential for league integrity. CBA player data rights are manual and difficult to enforce. Legal sports betting expansion creates new gambling integrity governance needs.`,
             lexicon: ["scouting evaluations", "player tracking", "competitive balance", "team data silos", "league integrity"],
             objectionLibrary: [
                 "The teams won't agree to a league-wide platform.",
@@ -278,6 +291,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Transportation",
             painPoints: "FMCSA driver compliance is a huge audit risk. Shipper rate data is leaking between terminals.",
             tone: "Operations-focused, pragmatic, and direct.",
+            detailedContext: `Managing telematics and driver data across 1000s of trucks. Pain: Driver privacy (medical/CDL) vs operational need. Shipper rate confidentiality is required by contract. 220+ AD groups across terminals. Terminal managers frustrated by corporate data silos.`,
             lexicon: ["FMCSA compliance", "shipper rate data", "terminal silos", "driver privacy", "load data"],
             objectionLibrary: [
                 "We're an old-school company, this is too advanced for us.",
@@ -298,6 +312,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Retail",
             painPoints: "Franchisees complaining they can see other stores' data. Margin data leaking internally.",
             tone: "Organized, process-driven, and firm.",
+            detailedContext: `Managing franchise/corporate data boundaries for 5000 locations. Pain: Franchisees seeing competitor stores' performance. Vendor cost data protection is critical for negotiations. Omnichannel customer view blocked by access complexity. 340+ AD groups and growing.`,
             lexicon: ["franchisee data separation", "vendor margins", "comp sales privacy", "store performance", "brand integrity"],
             objectionLibrary: [
                 "We'll just separate the data into different Snowflake accounts.",
@@ -305,26 +320,6 @@ export const PRESET_ICPS: PresetICP[] = [
                 "We already use Informatica."
             ],
             successPath: "Meeting with the Franchise Operations team."
-        }
-    },
-    {
-        name: "VP of Data Analytics - Pharmaceutical",
-        config: {
-            name: "Dr. Elena Rossi",
-            voice: "Kore",
-            accent: "Standard / Neutral",
-            role: "VP of Data Analytics",
-            companyType: "Fortune 500 Biopharmaceutical",
-            industry: "Life Sciences",
-            painPoints: "Clinical study blinding is manual. Risk of invalidating research if blinding fails.",
-            tone: "Scientific, precise, and highly professional.",
-            lexicon: ["clinical study blinding", "GAMP 5 validation", "research integrity", "study endpoints", "clinical trials"],
-            objectionLibrary: [
-                "Is this tool validated for GxP?",
-                "How do you handle unblinding audits?",
-                "We're strictly a SAS shop."
-            ],
-            successPath: "A follow-up with the Clinical Data Lead."
         }
     },
     {
@@ -338,6 +333,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Technology",
             painPoints: "SOC 2 was rough. Spending all day on Snowflake permission JIRA tickets instead of pipelines.",
             tone: "Energetic, builder-focused, and slightly stressed.",
+            detailedContext: `Transitioning from startup chaos to enterprise governance. Pain: 120+ roles with no clear logic. No offboarding process for departing devs. Enterprise customers asking "who can see our data?". Product velocity slowed by manual access bottlenecks.`,
             lexicon: ["SOC 2 audit", "Snowflake permission tickets", "pipeline velocity", "data infrastructure", "self-service data"],
             objectionLibrary: [
                 "We'll just use dbt for our access logic.",
@@ -358,6 +354,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Professional Services",
             painPoints: "Ethical walls between competing clients are manual promises. Huge liability for the firm.",
             tone: "Sophisticated, authoritative, and client-focused.",
+            detailedContext: `Global Big 4 strategy firm. Pain: Ethical walls / Information barriers between competing clients are manual. Engagement staffing delayed 3 weeks for access setup. M&A deal teams handle sensitive target data with high insider trading risk. AI training data governance is a growing concern for clients.`,
             lexicon: ["ethical walls", "client confidentiality", "information barriers", "conflict of interest", "managed services data"],
             objectionLibrary: [
                 "Our consultants move too fast for a policy layer.",
@@ -378,6 +375,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Casino & Gaming",
             painPoints: "State gaming commissions are brutal. NJ vs NV player data jurisdictional boundaries are manual.",
             tone: "Street-smart, numbers-oriented, and cautious.",
+            detailedContext: `Multi-property, multi-state gaming operator. Pain: 260+ AD groups across jurisdictions. Gaming license requirements (employee must be licensed in the state they analyze). Problem gambling / Self-exclusion lists must be technically enforced in marketing. FinCEN/AML requirements for SAR confidentiality.`,
             lexicon: ["gaming commission", "jurisdictional boundary", "player data privacy", "casino analytics", "responsible gaming"],
             objectionLibrary: [
                 "Does the gaming commission even allow this?",
@@ -398,6 +396,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Aviation",
             painPoints: "Passenger Name Records (PNR) access is out of hand. Scaling individual groups for every route is failing.",
             tone: "Operations-focused, safety-conscious, and formal.",
+            detailedContext: `Managing Snowflake/Databricks for global flight ops. Pain: 350+ AD groups. Passenger Name Record (PNR) privacy vs customer service needs. DOT regulatory compliance and GDPR for international passengers. Safety data (ASAP/FOQA) legally protected and must be segregated. Operational disruptions (IROPS) need instant emergency access changes.`,
             lexicon: ["Passenger Name Record", "PNR privacy", "flight route data", "scaling permissions", "operational data"],
             objectionLibrary: [
                 "Our reservation systems are too complex for this.",
@@ -418,6 +417,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Manufacturing",
             painPoints: "ITAR export controls are a headache. Non-US persons seeing technical drawings in the warehouse.",
             tone: "Architectural, systematic, and serious.",
+            detailedContext: `50+ global manufacturing facilities. Pain: 320+ AD groups across plants. ITAR/EAR export control enforcement (US person verification). Customer data segregation (Boeing data vs Airbus data). Smart Factory / Industry 4.0 IoT analytics blocked by access complexity. Protecting manufacturing 'recipes' as trade secrets.`,
             lexicon: ["ITAR technical data", "export control", "manufacturing IP", "global engineering team", "data residency"],
             objectionLibrary: [
                 "Our IP is too sensitive for any SaaS tool.",
@@ -438,6 +438,7 @@ export const PRESET_ICPS: PresetICP[] = [
             industry: "Utilities",
             painPoints: "NERC CIP compliance is high-stakes. Grid data audit prep is a permissions mess.",
             tone: "Reliability-focused, traditional, and direct.",
+            detailedContext: `Managing power generation and distribution data. Pain: 280+ AD groups. NERC CIP compliance (Critical Infrastructure Protection) for grid operations. IT/OT convergence challenges. Smart meter interval data privacy. Quarterly CIP-004 access reviews consume 200+ hours. Audit risk: $1M per day fines for NERC violations.`,
             lexicon: ["NERC CIP compliance", "grid data audit", "critical infrastructure", "IT/OT convergence", "reliability standards"],
             objectionLibrary: [
                 "Does this touch our OT network?",
