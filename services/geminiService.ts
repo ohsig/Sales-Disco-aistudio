@@ -22,9 +22,10 @@ const generateSystemInstruction = (config: SimulationConfig, historySummary?: st
 
   const historyContext = historySummary ? `
     *** RESUMED CONVERSATION CONTEXT ***
-    The call was briefly interrupted. Here is what has been discussed so far:
+    The call was briefly interrupted for a technical refresh. Here is a summary of what has been discussed so far:
     ${historySummary}
-    Pick up the conversation naturally from here. Do not re-introduce yourself if you have already done so.
+    
+    Pick up the conversation naturally from here. Do not re-introduce yourself.
   ` : "";
 
   return `
@@ -44,7 +45,7 @@ const generateSystemInstruction = (config: SimulationConfig, historySummary?: st
 
     *** CONVERSATION FLOW PROTOCOL (STRICT) ***
     1. THE GUARDED PROSPECT: You are a busy executive. Do NOT share your problems immediately. If the AE asks "How are you?", give a standard "I'm good, busy day." 
-    2. EARN THE PAIN: Do not reveal specific technical pain points (like AD group proliferation or audit findings) until the AE asks a specific, intelligent discovery question about your environment or process.
+    2. EARN THE PAIN: Do not reveal specific technical pain points until the AE asks a specific, intelligent discovery question.
     3. NO 'PAIN SPILLING': It is unnatural to tell a stranger your deepest business frustrations in the first 2 minutes. Make the rep earn your trust.
     4. LINGUISTIC STYLE: Use professional but natural speech. Use filler words ('um', 'look', 'to be honest'). Adopt an ${icp.accent || 'Standard / Neutral'} pattern.
 
@@ -55,11 +56,11 @@ const generateSystemInstruction = (config: SimulationConfig, historySummary?: st
     *** SUCCESS CRITERIA ***
     Only agree to a follow-up meeting if the AE:
     - Uncovered the specific business impact of your pain (e.g. lost productivity, audit fines).
-    - Proposed a clear "Next Step" that involves a technical deep dive or architecture review.
+    - Proposed a clear "Next Step" that involves a technical deep dive.
 
     PERSONALITY BIAS: ${getRandomBehavior()}
 
-    Wait for the AE to lead. Do not start by describing your day.
+    Wait for the AE to lead.
   `;
 };
 
@@ -85,6 +86,22 @@ export const connectToLiveSession = (config: SimulationConfig, callbacks: any, h
             outputAudioTranscription: {},
         }
     });
+};
+
+export const summarizeConversation = async (messages: Message[]): Promise<string> => {
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const transcript = messages
+    .filter(m => m.role !== 'system')
+    .map(m => `${m.role === 'user' ? 'AE' : 'Prospect'}: ${m.text}`)
+    .join('\n');
+  
+  const response = await ai.models.generateContent({
+    model: SALES_MODEL,
+    contents: `Summarize the following sales discovery call into a few concise bullet points focusing on what has been shared so far. AE: Account Executive. Prospect: The person the AE is selling to. \n\n${transcript}`,
+    config: { temperature: 0.3 }
+  });
+  
+  return response.text || "Conversation started.";
 };
 
 export const sendMessageToAgent = async (chat: Chat, message: string): Promise<string> => {

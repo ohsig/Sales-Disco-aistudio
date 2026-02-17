@@ -1,7 +1,8 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Message, SimulationConfig } from '../types';
-import { createSimulationChat, sendMessageToAgent, connectToLiveSession, createBlob, decodeAudioData, decode } from '../services/geminiService';
+import { createSimulationChat, sendMessageToAgent, connectToLiveSession, createBlob, decodeAudioData, decode, summarizeConversation } from '../services/geminiService';
+import { formatRemainingTime, WARNING_TIME, RECONNECT_TIME } from '../services/sessionManager';
 import { Chat, LiveServerMessage } from '@google/genai';
 
 interface ChatInterfaceProps {
@@ -9,7 +10,7 @@ interface ChatInterfaceProps {
   onEndSession: (messages: Message[]) => void;
 }
 
-type VoiceStatus = 'disconnected' | 'connecting' | 'connected' | 'error' | 'paused';
+type VoiceStatus = 'disconnected' | 'connecting' | 'connected' | 'error' | 'paused' | 'refreshing';
 
 const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60);
@@ -31,6 +32,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
   const [isAgentSpeaking, setIsAgentSpeaking] = useState(false);
   const [userMicLevel, setUserMicLevel] = useState(0);
   const [sessionTime, setSessionTime] = useState(0);
+  const [toast, setToast] = useState<{message: string, type: 'info' | 'success' | 'error'} | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const inputAudioContextRef = useRef<AudioContext | null>(null);
@@ -52,11 +54,26 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
   useEffect(() => { messagesRef.current = messages; }, [messages]);
 
   useEffect(() => {
+    if (toast) {
+      const timer = setTimeout(() => setToast(null), 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [toast]);
+
+  useEffect(() => {
     if (!isVoiceMode && !chatSession && !showModeSelect && !showAudioCheck) {
         const session = createSimulationChat(config);
         setChatSession(session);
     }
   }, [isVoiceMode, chatSession, config, showModeSelect, showAudioCheck]);
+
+  // Handle session auto-refresh at 2:50
+  useEffect(() => {
+    // FIX: Removed redundant check voiceStatus !== 'refreshing' as it's unreachable if voiceStatus is already 'connected'
+    if (isVoiceMode && voiceStatus === 'connected' && sessionTime >= RECONNECT_TIME) {
+        handleAutoRefresh();
+    }
+  }, [sessionTime, isVoiceMode, voiceStatus]);
 
   useEffect(() => {
     if (voiceStatus === 'connected' && isVoiceMode) {
@@ -136,16 +153,43 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
       }
   };
 
-  const startVoiceSession = async () => {
+  const handleAutoRefresh = async () => {
+    setVoiceStatus('refreshing');
+    setToast({ message: "Optimizing voice connection...", type: 'info' });
+    
+    // Capture current transcript for context
+    const currentMsgs = [...messagesRef.current];
+    if (liveInputRef.current) currentMsgs.push({ id: 'tmp-in', role: 'user', text: liveInputRef.current, timestamp: Date.now() });
+    if (liveOutputRef.current) currentMsgs.push({ id: 'tmp-out', role: 'model', text: liveOutputRef.current, timestamp: Date.now() });
+    
+    try {
+        const summary = await summarizeConversation(currentMsgs);
+        
+        // Disconnect but don't reset overall state fully
+        if (sessionPromiseRef.current) {
+            sessionPromiseRef.current.then(session => { try { session?.close(); } catch(e) {} });
+        }
+        cleanupAudioNodes();
+        commitTranscripts();
+        
+        // Restart session with summary
+        await startVoiceSession(summary, true);
+        setToast({ message: "Voice session refreshed", type: 'success' });
+    } catch (e) {
+        console.error("Auto-refresh failed", e);
+        setVoiceStatus('connected'); // Try to stay connected if refresh failed
+        setToast({ message: "Network refresh failed. Proceeding with caution.", type: 'error' });
+    }
+  };
+
+  const startVoiceSession = async (historySummary?: string, isRefresh = false) => {
     cleanupAudioNodes();
     setIsVoiceMode(true);
     setShowAudioCheck(false);
-    setVoiceStatus('connecting');
+    if (!isRefresh) setVoiceStatus('connecting');
     
-    const historySummary = messagesRef.current
-        .filter(m => m.role !== 'system')
-        .map(m => `${m.role === 'user' ? 'AE' : config.icp.name}: ${m.text}`)
-        .join('\n');
+    // Reset timer on fresh session (or refresh)
+    setSessionTime(0);
 
     try {
         let inputCtx = inputAudioContextRef.current;
@@ -183,7 +227,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                         const inputData = e.inputBuffer.getChannelData(0);
                         const pcmBlob = createBlob(inputData);
                         
-                        // User speech detection (simple threshold)
                         let sum = 0;
                         for(let i=0; i<inputData.length; i++) sum += Math.abs(inputData[i]);
                         setIsUserSpeaking(sum/inputData.length > 0.01);
@@ -196,6 +239,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                     scriptProcessor.connect(inputCtx!.destination);
                 } catch (e) {
                     setVoiceStatus('error');
+                    setToast({ message: "Microphone access lost.", type: 'error' });
                 }
             },
             onmessage: async (msg: LiveServerMessage) => {
@@ -233,18 +277,24 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                 }
             },
             onclose: () => {
-                setVoiceStatus('paused');
-                cleanupAudioNodes();
-                commitTranscripts();
+                if (voiceStatus !== 'refreshing') {
+                    setVoiceStatus('paused');
+                    cleanupAudioNodes();
+                    commitTranscripts();
+                }
             },
             onerror: () => {
-                setVoiceStatus('error');
-                cleanupAudioNodes();
+                if (voiceStatus !== 'refreshing') {
+                    setVoiceStatus('error');
+                    cleanupAudioNodes();
+                }
             }
         }, historySummary);
     } catch (err) { 
         console.error("Voice start failed", err);
         disconnectVoice(); 
+        setIsVoiceMode(false);
+        setToast({ message: "Could not establish voice connection. Falling back to text.", type: 'error' });
     }
   };
 
@@ -312,6 +362,21 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
 
   return (
     <div className="flex flex-col h-full relative">
+      {/* Toast Notifications */}
+      {toast && (
+        <div className={`fixed top-24 left-1/2 -translate-x-1/2 z-[60] px-6 py-3 rounded-2xl shadow-2xl border backdrop-blur-xl animate-bounce-in flex items-center gap-3 ${
+            toast.type === 'success' ? 'bg-green-500/10 border-green-500/20 text-green-400' :
+            toast.type === 'error' ? 'bg-red-500/10 border-red-500/20 text-red-400' :
+            'bg-blue-500/10 border-blue-500/20 text-blue-400'
+        }`}>
+            <div className={`w-2 h-2 rounded-full animate-pulse ${
+                toast.type === 'success' ? 'bg-green-400' :
+                toast.type === 'error' ? 'bg-red-400' : 'bg-blue-400'
+            }`}></div>
+            <span className="text-xs font-black uppercase tracking-widest">{toast.message}</span>
+        </div>
+      )}
+
       {/* Simulation Overlay States */}
       {showModeSelect && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#0e101c]/80 backdrop-blur-md">
@@ -340,7 +405,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
 
       {showAudioCheck && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#0e101c]/95 backdrop-blur-xl">
-            <div className="glass p-12 rounded-3xl shadow-2xl max-w-md w-full text-center space-y-8">
+            <div className="glass p-12 rounded-3xl shadow-2xl max-md w-full text-center space-y-8">
                 <div className="space-y-2">
                     <h2 className="text-2xl font-black text-white uppercase tracking-tight">Audio Verification</h2>
                     <p className="text-gray-400 text-sm">Please ensure your microphone is picking up sound.</p>
@@ -361,7 +426,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                 </div>
 
                 <div className="flex flex-col gap-3">
-                    <button onClick={startVoiceSession} className="w-full py-4 bg-white text-gray-900 font-black uppercase tracking-widest rounded-xl shadow-xl hover:bg-gray-100 transition-all">Start Voice Simulation</button>
+                    <button onClick={() => startVoiceSession()} className="w-full py-4 bg-white text-gray-900 font-black uppercase tracking-widest rounded-xl shadow-xl hover:bg-gray-100 transition-all">Start Voice Simulation</button>
                     <button onClick={() => { setShowAudioCheck(false); setShowModeSelect(true); disconnectVoice(); }} className="w-full py-3 bg-white/5 text-gray-400 font-bold uppercase tracking-widest text-xs rounded-xl hover:text-white transition-all">Cancel</button>
                 </div>
             </div>
@@ -378,7 +443,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
                       <h3 className="text-xl font-black text-white uppercase tracking-tight">Call Time-Out</h3>
                       <p className="text-gray-400 text-sm">The session preview has ended. You can resume to pick up exactly where you left off.</p>
                   </div>
-                  <button onClick={startVoiceSession} className="w-full py-4 bg-white text-gray-900 font-black uppercase tracking-widest rounded-xl shadow-xl hover:bg-gray-100 transition-all">Resume Session</button>
+                  <button onClick={() => startVoiceSession()} className="w-full py-4 bg-white text-gray-900 font-black uppercase tracking-widest rounded-xl shadow-xl hover:bg-gray-100 transition-all">Resume Session</button>
                   <button onClick={handleEndSession} className="w-full py-2 text-red-400 font-bold uppercase tracking-widest text-[10px] hover:text-red-300 transition-all">End and Analyze</button>
               </div>
           </div>
@@ -400,12 +465,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ config, onEndSession }) =
         </div>
         <div className="flex items-center gap-4">
             {isVoiceMode && (
-                <div className="flex items-center gap-3 px-4 py-1.5 rounded-full border border-white/10 bg-white/5">
-                    <div className={`w-2 h-2 rounded-full ${voiceStatus === 'connected' ? (isAgentSpeaking ? 'bg-indigo-500 animate-pulse' : isUserSpeaking ? 'bg-blue-400' : 'bg-green-500') : 'bg-gray-500'}`}></div>
+                <div className={`flex items-center gap-3 px-4 py-1.5 rounded-full border transition-all ${sessionTime >= WARNING_TIME ? 'bg-yellow-500/10 border-yellow-500/30' : 'bg-white/5 border-white/10'}`}>
+                    <div className={`w-2 h-2 rounded-full ${voiceStatus === 'refreshing' ? 'bg-blue-400 animate-spin' : voiceStatus === 'connected' ? (isAgentSpeaking ? 'bg-indigo-500 animate-pulse' : isUserSpeaking ? 'bg-blue-400' : 'bg-green-500') : 'bg-gray-500'}`}></div>
                     <span className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">
-                        {voiceStatus === 'connected' ? (isAgentSpeaking ? 'Agent Speaking' : isUserSpeaking ? 'Listening' : 'Connected') : voiceStatus}
+                        {voiceStatus === 'refreshing' ? 'Refreshing' : voiceStatus === 'connected' ? (isAgentSpeaking ? 'Agent Speaking' : isUserSpeaking ? 'Listening' : 'Connected') : voiceStatus}
                     </span>
-                    <span className="text-[10px] font-mono text-white/40 border-l border-white/10 pl-3">{formatTime(sessionTime)}</span>
+                    <div className="flex items-center gap-2 border-l border-white/10 pl-3">
+                        <span className={`text-[10px] font-mono ${sessionTime >= WARNING_TIME ? 'text-yellow-400 animate-pulse' : 'text-white/40'}`}>
+                            {sessionTime >= WARNING_TIME ? `Refresh in ${formatRemainingTime(sessionTime)}` : formatTime(sessionTime)}
+                        </span>
+                    </div>
                 </div>
             )}
             <button onClick={handleEndSession} className="px-5 py-2 bg-red-500/10 text-red-400 border border-red-500/20 rounded-full hover:bg-red-500/20 text-[11px] font-black uppercase tracking-widest transition-all">End Session</button>
